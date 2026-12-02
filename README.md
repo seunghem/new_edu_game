@@ -36,5 +36,6 @@ python -m http.server 8000   # http://localhost:8000 을 탭 여러 개로 열�
 
 ## 구조
 - `js/net.js` 통신(PeerJS) 계층 — 교체 가능
+- `js/vendor/` PeerJS 1.5.4 (CDN 차단 대비로 프로젝트에 포함, MIT)
 - `js/app.js` 로비, 호스트 권위 상태, 렌더 루프
 - `js/games/*.js` 게임 모듈 (`init/act/view/render`) — 새 게임은 파일 추가 후 `index.html`에 script 한 줄
