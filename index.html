@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>신입 아이스브레이킹 게임</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="banner" class="banner hidden">연결이 끊겼어요. 다시 연결하는 중…</div>
+
+<main id="home" class="wrap narrow">
+  <h1>🎲 신입 아이스브레이킹</h1>
+  <p class="muted" id="home-hint"></p>
+  <div id="tabs" class="tabs"><button id="tab-host" class="tab">🎤 진행자 (방 만들기)</button><button id="tab-join" class="tab">🙋 참가자 (코드 입장)</button></div>
+  <label>닉네임<input id="name" maxlength="10" placeholder="예: 길동" autocomplete="off"></label>
+  <div id="pane-host"><button id="btn-create" class="btn big">방 만들기</button></div>
+  <div id="pane-join"><label>방 코드<input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters"></label>
+    <button id="btn-join" class="btn big">입장</button></div>
+</main>
+
+<div id="room" class="wrap hidden">
+  <header class="top">
+    <div>방 코드 <b id="room-code" class="code"></b> <button id="btn-copy" class="btn small alt">링크 복사</button></div>
+    <button id="btn-lobby" class="btn small hidden">로비로</button>
+  </header>
+  <div id="chips" class="chips"></div>
+  <div class="layout">
+    <section id="stage" class="stage"></section>
+    <aside id="board" class="board"></aside>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/net.js"></script>
+<script src="js/games/superlative.js"></script>
+<script src="js/games/balance.js"></script>
+<script src="js/games/wordcloud.js"></script>
+<script src="js/games/whoami.js"></script>
+<script src="js/games/liar.js"></script>
+<script src="js/games/draw.js"></script>
+<script src="js/games/telepathy.js"></script>
+<script src="js/games/mafia.js"></script>
+<script src="js/games/reflex.js"></script>
+<script src="js/games/dodge.js"></script>
+<script src="js/games/stopwatch.js"></script>
+<script src="js/games/lowunique.js"></script>
+<script src="js/games/tangerine.js"></script>
+<script src="js/games/betray.js"></script>
+<script src="js/games/marble.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
