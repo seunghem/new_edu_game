@@ -192,8 +192,8 @@
     if (b.dataset.input) {
       const inp = stage.querySelector(b.dataset.input);
       const v = inp ? inp.value.trim() : '';
-      if (!v) return;
-      a.v = v; inp.value = '';
+      if (!v && !b.dataset.opt) return;
+      if (v) { a.v = v; inp.value = ''; }
     }
     sendAct(a);
   });

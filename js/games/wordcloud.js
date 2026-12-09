@@ -55,6 +55,9 @@ Games.wordcloud = (() => {
         const mine = s.words[pid] || (s.words[pid] = []);
         if (w && mine.length < MAX) mine.push(w);
       } else if (a.a === 'next' && ctx.isHost(pid)) {
+        const custom = String(a.v || '').trim().slice(0, 40);
+        // 직접 쓴 글이 있으면 그것을 다음 주제로 끼워 넣고, 없으면 저장된 주제로 넘어간다
+        if (custom) s.topics.splice(s.i + 1, 0, custom);
         s.i = (s.i + 1) % s.topics.length; s.words = {};
       }
     },
@@ -74,7 +77,7 @@ Games.wordcloud = (() => {
       U.set(el.querySelector('#wch'), `<span class="tag">주제</span><div class="big-q">${U.esc(v.topic)}</div>
         <div class="row-flex"><input id="wc" maxlength="12" data-enter="#wc-btn" placeholder="단어 입력 (${v.mine}/${v.max})" ${v.mine >= v.max ? 'disabled' : ''}>
           <button id="wc-btn" class="btn" data-a="add" data-input="#wc" ${v.mine >= v.max ? 'disabled' : ''}>칠판에 쓰기</button></div>`);
-      U.set(el.querySelector('#wcf'), ui.isHost ? '<button class="btn alt mt" data-a="next">다음 주제</button>' : '');
+      U.set(el.querySelector('#wcf'), ui.isHost ? '<div class="row-flex mt"><input id="wc-next" maxlength="40" data-enter="#wc-next-btn" placeholder="다음 주제 직접 입력 (비우면 저장된 주제)"><button id="wc-next-btn" class="btn alt" data-a="next" data-input="#wc-next" data-opt="1">다음 주제</button></div>' : '');
       sync(board, st, v.cloud);
     },
   };
