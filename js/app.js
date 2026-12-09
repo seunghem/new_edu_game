@@ -13,6 +13,7 @@
 
   // 탭 단위 ID: 새로고침해도 같은 사람으로 재접속된다
   const pid = sessionStorage.edu_pid || (sessionStorage.edu_pid = Math.random().toString(36).slice(2, 10));
+  let editBoard = false; // 방장이 점수판을 수정 중인지
   let isHost = false, code = '', myName = '', view = null, curScene = null, leaving = false;
 
   // ---------- 호스트 상태 ----------
@@ -84,7 +85,14 @@
       if (!H.players.some(p => p.id === from)) return;
       if (msg.t === 'start' && from === pid) { startGame(msg.game, msg.play !== false); pushAll(); }
       else if (msg.t === 'lobby' && from === pid) { H.scene = 'lobby'; H.gs = null; for (const p of H.players) p.watch = false; pushAll(); }
-      else if (msg.t === 'resetScore' && from === pid) { for (const p of H.players) p.score = 0; pushAll(); }
+      else if (msg.t === 'setScores' && from === pid && msg.scores) {
+        for (const p of H.players) {
+          if (!(p.id in msg.scores)) continue;
+          const n = Math.round(Number(msg.scores[p.id]));
+          if (Number.isFinite(n)) p.score = Math.max(-1000000, Math.min(1000000, n));
+        }
+        pushAll();
+      } else if (msg.t === 'resetScore' && from === pid) { for (const p of H.players) p.score = 0; pushAll(); }
       else if (msg.t === 'act' && H.scene !== 'lobby') {
         const me = H.players.find(p => p.id === from);
         if (me.watch && !HOST_ACTS.has((msg.a || {}).a)) return;
@@ -129,11 +137,38 @@
     $('#chips').innerHTML = view.players.map(p =>
       `<span class="chip ${p.online ? '' : 'off'} ${p.id === pid ? 'me' : ''}">${p.id === view.hostId ? '👑 ' : ''}${esc(p.name)}${p.watch ? ' 👁진행' : ''}</span>`).join('');
     stage.classList.toggle('watching', ui().watch);
-    const sorted = [...view.players].sort((a, b) => b.score - a.score);
-    $('#board').innerHTML = `<h3>🏆 점수판</h3>` + sorted.map((p, i) =>
-      `<div class="row"><span>${i + 1}. ${esc(p.name)}</span><b>${p.score}</b>${(p.titles || []).length ? `<div class="title-grid">${p.titles.map(t => `<span class="title-badge">${esc(t)}</span>`).join('')}</div>` : ''}</div>`).join('');
+    renderBoard();
     $('#btn-lobby').classList.toggle('hidden', !(isHost && view.scene !== 'lobby'));
   }
+
+  function renderBoard() {
+    const board = $('#board');
+    const sorted = [...view.players].sort((a, b) => b.score - a.score);
+    if (isHost && editBoard) {
+      // 수정 중에는 입력칸이 지워지지 않도록 한 번만 그린다
+      if (board.dataset.editing) return;
+      board.dataset.editing = '1';
+      board.innerHTML = '<h3>🏆 점수판 수정</h3>' + sorted.map(p =>
+        `<div class="row"><span>${esc(p.name)}</span><input class="sc-in" type="number" step="1" data-id="${p.id}" value="${p.score}"></div>`).join('') +
+        '<div class="row-flex mt"><button class="btn small" id="sc-save">저장</button><button class="btn small alt" id="sc-cancel">취소</button></div>';
+      return;
+    }
+    delete board.dataset.editing;
+    board.innerHTML = `<h3>🏆 점수판${isHost ? ' <button class="btn small alt" id="sc-edit">✏️ 수정</button>' : ''}</h3>` + sorted.map((p, i) =>
+      `<div class="row"><span>${i + 1}. ${esc(p.name)}</span><b>${p.score}</b>${(p.titles || []).length ? `<div class="title-grid">${p.titles.map(t => `<span class="title-badge">${esc(t)}</span>`).join('')}</div>` : ''}</div>`).join('');
+  }
+  $('#board').addEventListener('click', e => {
+    if (!isHost) return;
+    if (e.target.closest('#sc-edit')) { editBoard = true; renderBoard(); return; }
+    if (e.target.closest('#sc-cancel')) { editBoard = false; renderBoard(); return; }
+    if (e.target.closest('#sc-save')) {
+      const scores = {};
+      $('#board').querySelectorAll('.sc-in').forEach(i => { if (i.value.trim() !== '') scores[i.dataset.id] = i.value.trim(); });
+      editBoard = false;
+      send({ t: 'setScores', scores });
+      renderBoard();
+    }
+  });
 
   function lobbyHtml() {
     const online = view.players.filter(p => p.online).length;
@@ -193,7 +228,7 @@
       const inp = stage.querySelector(b.dataset.input);
       const v = inp ? inp.value.trim() : '';
       if (!v && !b.dataset.opt) return;
-      if (v) { a.v = v; inp.value = ''; }
+      if (v) { a.v = v; if (!b.dataset.keep) inp.value = ''; }
     }
     sendAct(a);
   });

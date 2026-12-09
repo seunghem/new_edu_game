@@ -107,16 +107,20 @@ Games.marble = (() => {
     const ps = ctx.players();
     s.names = [...ctx.online().map(id => U.name(ps, id)), ...s.npcs];
     if (s.names.length < 2) return;
+    s.ids = ctx.online(); s.applied = null; // 구슬 순서 = 접속 참가자(ids) 뒤에 NPC
     s.rid++; s.seed = Math.floor(Math.random() * 1e9);
     const sim = runAll(s.seed, s.names.length);
     s.order = sim.order; s.T = sim.t; s.phase = 'race';
     const rid = s.rid;
-    setTimeout(() => { if (s.rid === rid && s.phase === 'race') { settle(s); ctx.push(); } }, s.T * 1000 + 2500);
+    setTimeout(() => { if (s.rid === rid && s.phase === 'race') { settle(s, ctx); ctx.push(); } }, s.T * 1000 + 2500);
   }
-  function settle(s) {
+  function settle(s, ctx) {
     s.phase = 'result';
     s.winner = s.mode === 'first' ? s.order[0] : s.order[s.order.length - 1];
+    // 점수 칸에 값이 있으면 당첨된 참가자가 그 점수를 얻는다 (음수도 가능, NPC는 해당 없음)
+    if (s.pts && s.winner < s.ids.length) { ctx.addScore(s.ids[s.winner], s.pts); s.applied = s.pts; }
   }
+  const parsePts = v => { const n = Math.round(Number(String(v ?? '').trim())); return Number.isFinite(n) ? Math.max(-100000, Math.min(100000, n)) : 0; };
 
   // ---------- 화면 ----------
   function idle(c, text) {
@@ -174,10 +178,10 @@ Games.marble = (() => {
   return {
     id: 'marble', title: '커피 쏠 사람', emoji: '☕', desc: '구슬 레이스로 오늘 커피 쏠 사람을 정해요! (NPC 추가 가능)', min: 1,
     _sim: { makeSim, runAll },
-    init() { return { phase: 'ready', mode: 'last', rid: 0, seed: 0, names: [], npcs: [], npcSeq: 0, order: [], T: 0, winner: null }; },
+    init() { return { phase: 'ready', mode: 'last', rid: 0, seed: 0, names: [], npcs: [], npcSeq: 0, order: [], T: 0, winner: null, pts: 0, ids: [], applied: null }; },
     act(s, pid, a, ctx) {
       if (!ctx.isHost(pid) || s.phase === 'race') {
-        if (a.a === 'skip' && ctx.isHost(pid) && s.phase === 'race') settle(s);
+        if (a.a === 'skip' && ctx.isHost(pid) && s.phase === 'race') settle(s, ctx);
         return;
       }
       if (a.a === 'mode' && (a.v === 'first' || a.v === 'last')) s.mode = a.v;
@@ -188,13 +192,13 @@ Games.marble = (() => {
         for (let i = 2, base = name; taken(name); i++) name = base + i;
         s.npcs.push(name);
       } else if (a.a === 'npcdel') s.npcs.splice(Math.round(+a.v), 1);
-      else if (a.a === 'start') go(s, ctx);
+      else if (a.a === 'start') { s.pts = parsePts(a.v); go(s, ctx); }
       else if (a.a === 'again' && s.phase === 'result') s.phase = 'ready';
     },
     view(s, pid, ctx) {
       const ps = ctx.players();
-      const v = { phase: s.phase, mode: s.mode, rid: s.rid, seed: s.seed, names: s.names, parts: ctx.online().map(id => U.name(ps, id)), npcs: s.npcs };
-      if (s.phase === 'result') { v.order = s.order; v.winner = s.winner; }
+      const v = { phase: s.phase, mode: s.mode, rid: s.rid, seed: s.seed, names: s.names, parts: ctx.online().map(id => U.name(ps, id)), npcs: s.npcs, pts: s.pts };
+      if (s.phase === 'result') { v.order = s.order; v.winner = s.winner; v.applied = s.applied; v.winnerIsNpc = s.winner >= s.ids.length; }
       return v;
     },
     render(el, v, ui) {
@@ -218,7 +222,7 @@ Games.marble = (() => {
       if (v.phase === 'ready' || v.phase === 'result') {
         const total = v.parts.length + v.npcs.length;
         if (v.phase === 'result') {
-          top += `<div class="role"><div>☕ 오늘 커피 쏠 사람은?</div><div class="w">${dot(v.winner)} ${E(v.names[v.winner])}</div><div class="muted">${modeTxt}</div></div>
+          top += `<div class="role"><div>☕ 오늘 커피 쏠 사람은?</div><div class="w">${dot(v.winner)} ${E(v.names[v.winner])}</div><div class="muted">${modeTxt}</div>${v.applied ? `<div class="title-badge big mt">${v.applied > 0 ? '+' : ''}${v.applied}점</div>` : v.pts && v.winnerIsNpc ? '<div class="muted">NPC가 당첨되어 점수 변동은 없어요</div>' : ''}</div>
             <h3>도착 순서</h3><ol class="list" style="padding-left:22px">${v.order.map(i => `<li ${i === v.winner ? 'class="cur"' : ''}>${dot(i)} ${E(v.names[i])}</li>`).join('')}</ol>`;
         } else top += '<p>구슬 하나가 참가자 한 명이에요. 레이스 결과로 커피 쏠 사람을 정해요!</p>';
         const chips = [...v.parts.map((n, i) => `<span class="chip">${dot(i)} ${E(n)}</span>`),
@@ -226,9 +230,10 @@ Games.marble = (() => {
         mid = `<h3 class="mt">참가 구슬 (${total}개)</h3><div class="chips">${chips || '<span class="muted">참가자가 없어요</span>'}</div>
           ${ui.isHost ? `<div class="row-flex"><input id="npcname" maxlength="10" data-enter="#npcadd" placeholder="NPC 이름" autocomplete="off"><button id="npcadd" class="btn" data-a="npc" data-input="#npcname">＋ 추가</button><button class="btn alt" data-a="npc">＋ 랜덤</button></div>
             <h3 class="mt">당첨 규칙</h3>
-            <div class="row-flex"><button class="btn ${v.mode === 'first' ? '' : 'alt'}" data-a="mode" data-v="first">🥇 처음 도착</button><button class="btn ${v.mode === 'last' ? '' : 'alt'}" data-a="mode" data-v="last">🐢 마지막 도착</button></div>
-            <button class="btn big" data-a="start" ${total >= 2 ? '' : 'disabled'}>🚦 ${v.phase === 'result' ? '다시 ' : ''}레이스 시작</button>`
-          : `<p class="muted mt">당첨 규칙: <b>${modeTxt}</b></p><p class="muted">진행자가 시작하기를 기다려요…</p>`}`;
+            <div class="row-flex"><button class="btn ${v.mode === 'first' ? '' : 'alt'}" data-a="mode" data-v="first">🥇 처음 도착</button><button class="btn ${v.mode === 'last' ? '' : 'alt'}" data-a="mode" data-v="last">🐢 마지막 도착</button><input id="mpts" type="number" step="1" inputmode="numeric" placeholder="당첨 점수 (예: 200, -200)" value="${v.pts || ''}" autocomplete="off"></div>
+            <p class="muted">점수 칸이 비어 있으면 점수 변동이 없어요. 값이 있으면 당첨된 사람이 그 점수를 얻어요 (음수 가능).</p>
+            <button class="btn big" data-a="start" data-input="#mpts" data-opt="1" data-keep="1" ${total >= 2 ? '' : 'disabled'}>🚦 ${v.phase === 'result' ? '다시 ' : ''}레이스 시작</button>`
+          : `<p class="muted mt">당첨 규칙: <b>${modeTxt}</b>${v.pts ? ` · 당첨 점수 <b>${v.pts > 0 ? '+' : ''}${v.pts}</b>` : ''}</p><p class="muted">진행자가 시작하기를 기다려요…</p>`}`;
       } else {
         top += `<span class="tag">${modeTxt}</span>`;
         mid = ui.isHost ? '<button class="btn alt" data-a="skip">결과 바로 보기</button>' : '';
