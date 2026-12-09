@@ -16,7 +16,7 @@ Games.whoami = (() => {
         const author = s.order[s.idx];
         for (const [id, g] of Object.entries(s.votes)) {
           s.tries[id] = (s.tries[id] || 0) + 1;
-          if (g === author) { ctx.addScore(id, 50); s.ok[id] = (s.ok[id] || 0) + 1; } else ctx.addScore(author, 10);
+          if (g === author) { ctx.addScore(id, 30); s.ok[id] = (s.ok[id] || 0) + 1; } else ctx.addScore(author, 5);
         }
         s.phase = 'reveal';
       } else if (a.a === 'next' && host && s.phase === 'reveal') {
