@@ -2,9 +2,16 @@
 // 물리 시뮬레이션은 시드 기반 + 사칙연산/sqrt 만 사용해서 모든 기기에서 같은 결과가 나온다.
 // 호스트는 레이스를 미리(화면 없이) 계산해 순위를 확정하고, 각 기기는 같은 시드로 애니메이션만 재생한다.
 Games.marble = (() => {
-  const W = 400, L = 3000, R = 10, G = 700, DT = 1 / 120, VIEW_H = 560, VMAX = 520;
-  const E_PEG = 0.55, E_WALL = 0.5, E_MM = 0.85;
+  const W = 400, L = 2000, R = 10, G = 700, DT = 1 / 120, VIEW_H = 560, VMAX = 520;
+  const E_PEG = 0.55, E_WALL = 0.5, E_MM = 0.85, E_SPIN = 0;
   const FUNNEL_Y = L - 400, FUNNEL_GAP = 17; // 깔대기 시작 높이 / 가운데 구멍의 반폭(구슬 한 개씩만 통과)
+  // 회전 막대(회전축 위치, fwd=축에서 한쪽 길이, back=반대쪽 길이, 각속도 rad/s: 양수=시계, 음수=시계 반대)
+  // 1번: 깔대기 안(양쪽 막대) / 2번: lazygyu/roulette 'Wheel of fortune' 맵의 마지막 막대와 같은 배치 —
+  //   관 입구 왼쪽 벽 바깥(왼쪽 44px)에서 깔대기 목 높이에 축을 두고 양쪽 68px 막대가 위쪽 막대와 같은 속도(시계 방향)로 돈다
+  const SPINS = [
+    { cx: W / 2, cy: FUNNEL_Y - 25, fwd: 72, back: 72, w: 2.4 },
+    { cx: W / 2 - FUNNEL_GAP - 44, cy: FUNNEL_Y + 170, fwd: 80, back: 80, w: -2.4, maxHits: 3 },
+  ];
     const NPC = ['🐢 거북이', '🐇 토끼', '🦊 여우', '🐧 펭귄', '🐼 판다', '🦄 유니콘', '🐙 문어', '🦖 공룡', '🐸 개구리', '🐝 꿀벌'];
   const COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#748ffc', '#da77f2', '#f783ac', '#a9e34b', '#66d9e8', '#ced4da'];
   const color = i => COLORS[i % COLORS.length];
@@ -56,15 +63,21 @@ Games.marble = (() => {
     if (vn < 0) { m.vx -= (1 + e) * vn * nx; m.vy -= (1 + e) * vn * ny; }
   }
 
-  function makeSim(seed, n) {
+  function makeSim(seed, n, mode) {
     const r = rng(seed), tr = track(seed);
     const slots = Array.from({ length: n }, (_, i) => i);
     for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
     const gap = n > 1 ? (W - 60) / (n - 1) : 0;
-    const ms = slots.map((slot, i) => ({ i, x: 30 + slot * gap, y: 30, vx: (r() - .5) * 80, vy: 0, done: false, slow: 0 }));
-    const sim = { t: 0, order: [], marbles: ms, tr, done: false };
+    const ms = slots.map((slot, i) => ({ i, x: 30 + slot * gap, y: 30, vx: (r() - .5) * 80, vy: 0, done: false, slow: 0, hits: [], inC: [] }));
+    const sim = { t: 0, spin: SPINS.map(sp => ({ ux: 1, uy: 0, b: { x1: sp.cx - sp.back, y1: sp.cy, x2: sp.cx + sp.fwd, y2: sp.cy } })), order: [], marbles: ms, tr, done: false };
     sim.step = () => {
       const act = ms.filter(m => !m.done);
+      // 회전 막대: sin/cos 없이 사칙연산 + sqrt 로만 회전시켜 모든 기기에서 똑같이 움직인다
+      SPINS.forEach((sp, k) => {
+        const st = sim.spin[k], wd = sp.w * DT, nx0 = st.ux - wd * st.uy, ny0 = st.uy + wd * st.ux, nl = Math.sqrt(nx0 * nx0 + ny0 * ny0);
+        st.ux = nx0 / nl; st.uy = ny0 / nl;
+        st.b = { x1: sp.cx - st.ux * sp.back, y1: sp.cy - st.uy * sp.back, x2: sp.cx + st.ux * sp.fwd, y2: sp.cy + st.uy * sp.fwd };
+      });
       for (const m of act) {
         m.vy += G * DT;
         const sp = Math.sqrt(m.vx * m.vx + m.vy * m.vy);
@@ -73,7 +86,20 @@ Games.marble = (() => {
         if (m.x < R) { m.x = R; if (m.vx < 0) m.vx = -m.vx * E_WALL; }
         else if (m.x > W - R) { m.x = W - R; if (m.vx > 0) m.vx = -m.vx * E_WALL; }
         for (const p of tr.pegs) { if (p.y - m.y > R + p.r || m.y - p.y > R + p.r) continue; bump(m, p.x, p.y, p.r + R, E_PEG); }
-        for (const b of tr.bars) { if (m.y < b.y1 - 40 || m.y > b.y2 + 40) continue; const c = closest(m.x, m.y, b); bump(m, c[0], c[1], R + 2.5, E_PEG); }
+        for (const b of tr.bars) { if (m.y < b.y1 - 40 || m.y > b.y2 + 40) continue; const c = closest(m.x, m.y, b); bump(m, c[0], c[1], R + 2.5, 0.2); }
+        SPINS.forEach((sp, k) => { // 회전 막대와 충돌 (막대 표면 속도를 반영)
+          const rr = Math.max(sp.fwd, sp.back); if (m.y < sp.cy - rr - 20 || m.y > sp.cy + rr + 20) return;
+          const c = closest(m.x, m.y, sim.spin[k].b), dx = m.x - c[0], dy = m.y - c[1], rad = R + 3.5;
+          if (dx * dx + dy * dy >= rad * rad) { m.inC[k] = false; return; }
+          // 같은 구슬이 막대에 계속 되튕겨 같은 자리를 맴도는 것을 막기 위해, maxHits 번 맞은 구슬은 그 막대를 통과시킨다(레이스가 끝나도록 보장)
+          if (!m.inC[k]) { m.inC[k] = true; m.hits[k] = (m.hits[k] || 0) + 1; }
+          if (sp.maxHits && m.hits[k] > sp.maxHits) return;
+          const d = Math.sqrt(dx * dx + dy * dy) || 0.0001, nx = dx / d, ny = dy / d;
+          m.x = c[0] + nx * rad; m.y = c[1] + ny * rad;
+          const svx = -sp.w * (c[1] - sp.cy), svy = sp.w * (c[0] - sp.cx);
+          const vn = (m.vx - svx) * nx + (m.vy - svy) * ny;
+          if (vn < 0) { const e = E_SPIN; m.vx -= (1 + e) * vn * nx; m.vy -= (1 + e) * vn * ny; }
+        });
         // 걸려서 멈추면 살짝 튕겨 준다
         const v2 = m.vx * m.vx + m.vy * m.vy;
         if (v2 < 20 * 20) { m.slow += DT; if (m.slow > 1) { m.slow = 0; m.vx += (r() - .5) * 260; m.vy -= 60 + r() * 60; } } else m.slow = 0;
@@ -97,7 +123,7 @@ Games.marble = (() => {
     };
     return sim;
   }
-  function runAll(seed, n) { const s = makeSim(seed, n); while (!s.done) s.step(); return s; }
+  function runAll(seed, n, mode) { const s = makeSim(seed, n, mode); while (!s.done) s.step(); return s; }
 
   // ---------- 게임 로직 ----------
   const MAX_MARBLES = 12;
@@ -109,7 +135,7 @@ Games.marble = (() => {
     if (s.names.length < 2) return;
     s.ids = ctx.online(); s.applied = null; // 구슬 순서 = 접속 참가자(ids) 뒤에 NPC
     s.rid++; s.seed = Math.floor(Math.random() * 1e9);
-    const sim = runAll(s.seed, s.names.length);
+    const sim = runAll(s.seed, s.names.length, s.mode);
     s.order = sim.order; s.T = sim.t; s.phase = 'race';
     const rid = s.rid;
     setTimeout(() => { if (s.rid === rid && s.phase === 'race') { settle(s, ctx); ctx.push(); } }, s.T * 1000 + 2500);
@@ -142,6 +168,13 @@ Games.marble = (() => {
     for (const p of sim.tr.pegs) { if (p.y < cam - 20 || p.y > cam + VIEW_H + 20) continue; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); }
     g.strokeStyle = '#7c8cff'; g.lineWidth = 5; g.lineCap = 'round';
     for (const b of sim.tr.bars) { g.beginPath(); g.moveTo(b.x1, b.y1); g.lineTo(b.x2, b.y2); g.stroke(); }
+    SPINS.forEach((sp, k) => { // 회전 막대
+      const b = sim.spin[k].b;
+      g.strokeStyle = '#ff8787'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(b.x1, b.y1); g.lineTo(b.x2, b.y2); g.stroke();
+      g.fillStyle = '#ffe066'; g.beginPath(); g.arc(sp.cx, sp.cy, 6, 0, 7); g.fill();
+    });
+    g.strokeStyle = '#7c8cff'; g.lineWidth = 5;
     for (let x = 0; x < W; x += 20) { g.fillStyle = (x / 20) % 2 ? '#fff' : '#222'; g.fillRect(x, L, 20, 10); g.fillStyle = (x / 20) % 2 ? '#222' : '#fff'; g.fillRect(x, L + 10, 20, 10); }
     g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3;
     for (const m of sim.marbles) {
@@ -162,7 +195,7 @@ Games.marble = (() => {
   }
 
   function startRun(el, st, c, v) {
-    const run = { sim: makeSim(v.seed, v.names.length), acc: 0, last: performance.now(), cam: 0 };
+    const run = { sim: makeSim(v.seed, v.names.length, v.mode), acc: 0, last: performance.now(), cam: 0 };
     st.run = run;
     const loop = now => {
       if (el._st !== st || st.run !== run) return;

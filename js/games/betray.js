@@ -44,6 +44,12 @@ Games.betray = (() => {
     for (const [id] of list) ctx.addScore(id, s.pts[id]);
     s.winners = list.length ? list.filter(([, t]) => t === list[0][1]).map(([id]) => id) : [];
     for (const id of s.winners) ctx.addTitle(id, TITLE);
+    // 협력 최다 / 배신 최다 칭호 (동률이면 모두, 0회면 없음)
+    const cnt = (id, c) => s.hist[id].filter(x => x.me === c).length;
+    for (const [c, t] of [['C', '협력의 대가'], ['D', '통수의 제왕']]) {
+      const mx = Math.max(0, ...s.ids.map(id => cnt(id, c)));
+      if (mx > 0) for (const id of s.ids) if (cnt(id, c) === mx) ctx.addTitle(id, t);
+    }
   }
 
   return {
