@@ -97,7 +97,6 @@ canvas { width:100%; aspect-ratio:3/2; background:#fff; border:2px solid var(--l
 
 /* 칭호 */
 .title-badge { display:inline-block; margin:2px 0 0 6px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:800; color:#3b2a00; background:linear-gradient(90deg,#ffd54a,#ffb300,#ffd54a); background-size:200% 100%; box-shadow:0 0 8px rgba(255,193,7,.7); animation:titleShine 2.4s linear infinite; white-space:nowrap; }
-.title-badge::before { content:'👑 '; }
 .title-badge.big { display:block; margin:0 auto 6px; width:fit-content; font-size:20px; padding:4px 18px; }
 .board .row > span { line-height:1.7; }
 .iv-box { margin:10px 0; padding:12px 14px; border-radius:12px; background:var(--alt); border:1px dashed var(--pri); }
