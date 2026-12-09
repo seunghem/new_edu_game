@@ -12,6 +12,7 @@ Games.wordcloud = (() => {
     '올해 꼭 이루고 싶은 것은?',
     '나만의 스트레스 해소법은?',
     '쉬는 날 가장 많이 하는 것은?',
+    '나를 고장 나게 만드는 것은?',
   ];
   const MAX = 5;
   const CHALK = ['#f4f1de', '#ffd6a5', '#bde0fe', '#caffbf', '#ffc6ff', '#fdffb6', '#ffadad'];
