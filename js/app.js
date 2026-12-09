@@ -131,7 +131,7 @@
     stage.classList.toggle('watching', ui().watch);
     const sorted = [...view.players].sort((a, b) => b.score - a.score);
     $('#board').innerHTML = `<h3>🏆 점수판</h3>` + sorted.map((p, i) =>
-      `<div class="row"><span>${i + 1}. ${esc(p.name)}${(p.titles || []).map(t => `<span class="title-badge">${esc(t)}</span>`).join('')}</span><b>${p.score}</b></div>`).join('');
+      `<div class="row"><span>${i + 1}. ${esc(p.name)}</span><b>${p.score}</b>${(p.titles || []).length ? `<div class="title-grid">${p.titles.map(t => `<span class="title-badge">${esc(t)}</span>`).join('')}</div>` : ''}</div>`).join('');
     $('#btn-lobby').classList.toggle('hidden', !(isHost && view.scene !== 'lobby'));
   }
 
