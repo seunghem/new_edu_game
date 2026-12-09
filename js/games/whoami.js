@@ -1,7 +1,9 @@
 Games.whoami = (() => {
+  const TITLE = '명탐정 코난', TITLE_DESC = '당신은 너무 많은 것을 알고 있습니다';
+
   return {
     id: 'whoami', title: '누구게?', emoji: '🕵️', desc: '"나의 의외의 사실" 한 줄을 보고 주인을 맞혀요.', min: 2,
-    init() { return { phase: 'collect', facts: {}, order: [], idx: 0, votes: {} }; },
+    init() { return { phase: 'collect', facts: {}, order: [], idx: 0, votes: {}, ok: {}, tries: {}, winners: [] }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
       if (a.a === 'submit' && s.phase === 'collect') {
@@ -13,12 +15,19 @@ Games.whoami = (() => {
       } else if (a.a === 'reveal' && host && s.phase === 'guess') {
         const author = s.order[s.idx];
         for (const [id, g] of Object.entries(s.votes)) {
-          if (g === author) ctx.addScore(id, 100); else ctx.addScore(author, 30);
+          s.tries[id] = (s.tries[id] || 0) + 1;
+          if (g === author) { ctx.addScore(id, 100); s.ok[id] = (s.ok[id] || 0) + 1; } else ctx.addScore(author, 30);
         }
         s.phase = 'reveal';
       } else if (a.a === 'next' && host && s.phase === 'reveal') {
         s.idx++; s.votes = {};
         s.phase = s.idx >= s.order.length ? 'end' : 'guess';
+        if (s.phase === 'end') {
+          // 가장 많이 맞힌 사람(동점이면 모두)에게 칭호 부여
+          const max = Math.max(0, ...Object.values(s.ok));
+          s.winners = max ? Object.keys(s.ok).filter(id => s.ok[id] === max) : [];
+          for (const id of s.winners) ctx.addTitle(id, TITLE);
+        }
       }
     },
     view(s, pid, ctx) {
@@ -27,7 +36,10 @@ Games.whoami = (() => {
       if (s.phase === 'collect') {
         v.submitted = Object.keys(s.facts); v.mine = s.facts[pid] || '';
       } else if (s.phase === 'end') {
-        v.n = s.order.length;
+        v.n = s.order.length; v.title = TITLE; v.desc = TITLE_DESC;
+        v.winners = s.winners.map(id => U.name(players, id));
+        v.rank = Object.keys(s.tries).map(id => ({ name: U.name(players, id), ok: s.ok[id] || 0, n: s.tries[id] }))
+          .sort((a, b) => b.ok - a.ok || a.n - b.n);
       } else {
         const author = s.order[s.idx];
         v.fact = s.facts[author]; v.i = s.idx + 1; v.n = s.order.length;
@@ -54,7 +66,10 @@ Games.whoami = (() => {
           ${ui.isHost ? `<button class="btn" data-a="begin" ${v.submitted.length >= 2 ? '' : 'disabled'}>게임 시작</button>` : ''}`);
         return;
       }
-      if (v.phase === 'end') { U.set(el, `<h2>🎉 끝!</h2><p>${v.n}개의 사실을 모두 확인했어요. 점수판을 확인하세요.</p>`); return; }
+      if (v.phase === 'end') { U.set(el, `<h2>🎉 누구게? · 최종 결산</h2><p class="muted">${v.n}개의 사실을 모두 확인했어요.</p>
+        ${v.winners.length ? `<div class="role"><div class="title-badge big">${E(v.title)}</div><div class="w">${v.winners.map(E).join(' · ')}</div><div class="muted">“${E(v.desc)}”</div></div>` : '<p class="muted">아무도 맞히지 못했어요 😅</p>'}
+        <h3 class="mt">🎯 맞힌 개수</h3>
+        <ul class="list">${v.rank.map((r, i) => `<li>${i + 1}. <b>${E(r.name)}</b> ${r.ok} / ${r.n}개</li>`).join('')}</ul>`); return; }
       const cands = ui.players.filter(p => p.id !== ui.me && p.online && !p.watch).map(p =>
         `<button class="pick ${v.my === p.id ? 'sel' : ''}" data-a="vote" data-v="${p.id}" ${v.phase === 'reveal' || v.isAuthor ? 'disabled' : ''}>${E(p.name)}</button>`).join('');
       U.set(el, `<span class="tag">${v.i} / ${v.n}</span><span class="muted">투표 ${v.voted} / ${v.expect}</span>
