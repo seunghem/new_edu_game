@@ -64,7 +64,8 @@ Games.draw = (() => {
   return {
     id: 'draw', title: '그림 맞히기', emoji: '🎨', desc: '한 명이 그리고 나머지가 채팅으로 정답을 맞혀요.', min: 2,
     init(ctx) {
-      const s = { order: U.shuffle(ctx.online()), words: U.shuffle(WORDS), ri: 0 };
+      const order = U.shuffle(ctx.online());
+      const s = { order, words: U.shuffle(WORDS), ri: 0, f: U.scaleFor(order.length) }; // f: 인원 보정(6명 기준)
       newRound(s, ctx); return s;
     },
     act(s, pid, a, ctx) {
@@ -85,9 +86,9 @@ Games.draw = (() => {
             s.deadline = Date.now() + SOLVE_WINDOW;
             const ri = s.ri;
             setTimeout(() => { if (s.ri === ri && s.phase === 'draw') { s.phase = 'reveal'; ctx.push(); } }, SOLVE_WINDOW + 700);
-            ctx.addScore(pid, 30);
-          } else ctx.addScore(pid, Math.max(3, Math.round(30 * (s.deadline - Date.now()) / SOLVE_WINDOW)));
-          s.solved.push(pid); ctx.addScore(s.drawer, 5);
+            ctx.addScore(pid, U.sc(30, s.f));
+          } else ctx.addScore(pid, U.sc(Math.max(3, Math.round(30 * (s.deadline - Date.now()) / SOLVE_WINDOW)), s.f));
+          s.solved.push(pid); ctx.addScore(s.drawer, U.sc(5, s.f));
           if (allSolved(s, ctx)) s.phase = 'reveal';
         }
       } else if (a.a === 'reveal' && (host || pid === s.drawer) && s.phase === 'draw') {

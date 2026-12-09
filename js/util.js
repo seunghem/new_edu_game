@@ -17,6 +17,9 @@ window.U = {
     list.forEach(([id, v]) => { m[id] = table[Math.min(list.findIndex(x => x[1] === v), table.length - 1)]; });
     return m;
   },
+  // 인원 보정: 6명을 기준(1.0)으로, 6명보다 많으면 점수 단위를 6/N 배로 줄인다 (누구게·그림 맞히기·마음이 통해요)
+  scaleFor: n => Math.min(1, 6 / Math.max(1, n)),
+  sc: (x, f) => Math.max(1, Math.round(x * f)),
   // 우승자 + 칭호 배너
   winBox(label, names, title, sub) {
     const E = U.esc;

@@ -24,12 +24,12 @@ Games.telepathy = (() => {
     s.phase = 'reveal';
     const g = {};
     for (const [id, w] of Object.entries(s.ans)) (g[U.norm(w)] = g[U.norm(w)] || []).push(id);
-    for (const ids of Object.values(g)) if (ids.length >= 2) for (const id of ids) ctx.addScore(id, 6 * ids.length);
+    for (const ids of Object.values(g)) if (ids.length >= 2) for (const id of ids) ctx.addScore(id, U.sc(6 * ids.length, s.f));
   }
 
   return {
     id: 'telepathy', title: '마음이 통해요', emoji: '🔮', desc: '5초 안에 한 단어! 10라운드 동안 답이 겹치면 득점.', min: 2,
-    init() { return { qs: U.shuffle(QS).slice(0, ROUNDS), i: 0, rid: 0, ans: {}, phase: 'ready', endAt: 0 }; },
+    init(ctx) { return { f: U.scaleFor(ctx.online().length), qs: U.shuffle(QS).slice(0, ROUNDS), i: 0, rid: 0, ans: {}, phase: 'ready', endAt: 0 }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
       if (a.a === 'start' && host && s.phase === 'ready') startRound(s, ctx);
@@ -45,7 +45,7 @@ Games.telepathy = (() => {
     },
     view(s, pid, ctx) {
       const players = ctx.players();
-      const v = { phase: s.phase, q: s.qs[s.i], i: s.i + 1, n: ROUNDS, rid: s.rid, left: Math.max(0, s.endAt - Date.now()), mine: s.ans[pid] || '', done: Object.keys(s.ans).length, total: ctx.online().length };
+      const v = { f: s.f, phase: s.phase, q: s.qs[s.i], i: s.i + 1, n: ROUNDS, rid: s.rid, left: Math.max(0, s.endAt - Date.now()), mine: s.ans[pid] || '', done: Object.keys(s.ans).length, total: ctx.online().length };
       if (s.phase === 'reveal') {
         const g = {};
         for (const [id, w] of Object.entries(s.ans)) { const k = U.norm(w); (g[k] = g[k] || { word: w, names: [] }).names.push(U.name(players, id)); }
@@ -72,7 +72,7 @@ Games.telepathy = (() => {
             <p class="muted">제출 ${v.done} / ${v.total}명</p>`;
         } else {
           body = head + (v.groups.length ? v.groups.map(g => `<div class="quote ${g.names.length >= 2 ? '' : 'muted'}"><b>${E(g.word)}</b>
-            <div class="muted">${g.names.map(E).join(', ')} ${g.names.length >= 2 ? `<span class="tag ok">통했다! +${6 * g.names.length}</span>` : ''}</div></div>`).join('') : '<p class="muted">아무도 제출하지 못했어요 😅</p>')
+            <div class="muted">${g.names.map(E).join(', ')} ${g.names.length >= 2 ? `<span class="tag ok">통했다! +${U.sc(6 * g.names.length, v.f)}</span>` : ''}</div></div>`).join('') : '<p class="muted">아무도 제출하지 못했어요 😅</p>')
             + (v.silent.length ? `<p class="muted">미제출: ${v.silent.map(E).join(', ')}</p>` : '')
             + (ui.isHost ? `<button class="btn mt" data-a="next">${v.i >= v.n ? '결과 보기' : '다음 라운드'}</button>` : '');
         }

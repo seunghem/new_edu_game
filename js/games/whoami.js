@@ -9,14 +9,14 @@ Games.whoami = (() => {
       if (a.a === 'submit' && s.phase === 'collect') {
         s.facts[pid] = String(a.v || '').slice(0, 80);
       } else if (a.a === 'begin' && host && s.phase === 'collect' && Object.keys(s.facts).length >= 2) {
-        s.order = U.shuffle(Object.keys(s.facts)); s.idx = 0; s.votes = {}; s.phase = 'guess';
+        s.order = U.shuffle(Object.keys(s.facts)); s.f = U.scaleFor(s.order.length); s.idx = 0; s.votes = {}; s.phase = 'guess';
       } else if (a.a === 'vote' && s.phase === 'guess') {
         if (pid !== s.order[s.idx] && a.v !== pid) s.votes[pid] = a.v;
       } else if (a.a === 'reveal' && host && s.phase === 'guess') {
         const author = s.order[s.idx];
         for (const [id, g] of Object.entries(s.votes)) {
           s.tries[id] = (s.tries[id] || 0) + 1;
-          if (g === author) { ctx.addScore(id, 30); s.ok[id] = (s.ok[id] || 0) + 1; } else ctx.addScore(author, 5);
+          if (g === author) { ctx.addScore(id, U.sc(30, s.f)); s.ok[id] = (s.ok[id] || 0) + 1; } else ctx.addScore(author, U.sc(5, s.f));
         }
         s.phase = 'reveal';
       } else if (a.a === 'next' && host && s.phase === 'reveal') {
