@@ -24,7 +24,7 @@ Games.telepathy = (() => {
     s.phase = 'reveal';
     const g = {};
     for (const [id, w] of Object.entries(s.ans)) (g[U.norm(w)] = g[U.norm(w)] || []).push(id);
-    for (const ids of Object.values(g)) if (ids.length >= 2) for (const id of ids) ctx.addScore(id, 30 * ids.length);
+    for (const ids of Object.values(g)) if (ids.length >= 2) for (const id of ids) ctx.addScore(id, 15 * ids.length);
   }
 
   return {
@@ -72,7 +72,7 @@ Games.telepathy = (() => {
             <p class="muted">제출 ${v.done} / ${v.total}명</p>`;
         } else {
           body = head + (v.groups.length ? v.groups.map(g => `<div class="quote ${g.names.length >= 2 ? '' : 'muted'}"><b>${E(g.word)}</b>
-            <div class="muted">${g.names.map(E).join(', ')} ${g.names.length >= 2 ? `<span class="tag ok">통했다! +${30 * g.names.length}</span>` : ''}</div></div>`).join('') : '<p class="muted">아무도 제출하지 못했어요 😅</p>')
+            <div class="muted">${g.names.map(E).join(', ')} ${g.names.length >= 2 ? `<span class="tag ok">통했다! +${15 * g.names.length}</span>` : ''}</div></div>`).join('') : '<p class="muted">아무도 제출하지 못했어요 😅</p>')
             + (v.silent.length ? `<p class="muted">미제출: ${v.silent.map(E).join(', ')}</p>` : '')
             + (ui.isHost ? `<button class="btn mt" data-a="next">${v.i >= v.n ? '결과 보기' : '다음 라운드'}</button>` : '');
         }

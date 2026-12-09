@@ -10,9 +10,9 @@ Games.liar = (() => {
 
   function finish(s, ctx) {
     s.phase = 'result';
-    if (!s.caught) ctx.addScore(s.liar, 200);
-    else if (s.liarOk) ctx.addScore(s.liar, 150);
-    else for (const [id, t] of Object.entries(s.votes)) if (t === s.liar) ctx.addScore(id, 100);
+    if (!s.caught) ctx.addScore(s.liar, 100);
+    else if (s.liarOk) ctx.addScore(s.liar, 80);
+    else for (const [id, t] of Object.entries(s.votes)) if (t === s.liar) ctx.addScore(id, 30);
   }
   function tally(s, ctx) {
     const cnt = {};

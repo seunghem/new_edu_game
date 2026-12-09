@@ -11,11 +11,16 @@ Games.reflex = (() => {
   function finish(s, ctx) {
     const ent = Object.entries(s.res);
     const ok = s.mode === 'reaction' ? ent.filter(([, v]) => v > 0).sort((a, b) => a[1] - b[1]) : ent.sort((a, b) => b[1] - a[1]);
-    ok.forEach(([id], i) => { const p = PTS[Math.min(i, PTS.length - 1)]; ctx.addScore(id, p); s.tot[id] = (s.tot[id] || 0) + p; });
+    // 라운드 순위점(100/70/…)을 합산해 두고, 마지막 라운드 뒤 합계 순위로 한 번만 점수를 지급한다
+    ok.forEach(([id], i) => { s.tot[id] = (s.tot[id] || 0) + PTS[Math.min(i, PTS.length - 1)]; });
     s.hist.push({ ...s.res });
     if (s.round < s.rounds) { s.phase = 'result'; return; }
     // 마지막 라운드: 최종 결산 + 우승자 칭호 (반응속도=합계 점수, 연타=최다 연타)
     s.phase = 'final';
+    const ids = [...new Set(s.hist.flatMap(h => Object.keys(h)))];
+    const list = ids.map(id => [id, s.tot[id] || 0]).sort((a, b) => b[1] - a[1]);
+    s.fin = U.rankPts(list);
+    for (const [id, n] of list) { if (!n) s.fin[id] = 0; ctx.addScore(id, s.fin[id]); }
     const key = s.mode === 'reaction' ? Object.entries(s.tot) : Object.entries(s.res);
     const max = Math.max(0, ...key.map(([, v]) => v));
     s.winners = max ? key.filter(([, v]) => v === max).map(([id]) => id) : [];
@@ -45,11 +50,11 @@ Games.reflex = (() => {
 
   return {
     id: 'reflex', title: '반응속도 · 연타', emoji: '⚡', desc: '초록불에 번개처럼 클릭! 또는 10초 연타 대결.', min: 1,
-    init() { return { phase: 'ready', mode: 'reaction', rid: 0, res: {}, round: 0, rounds: 1, tot: {}, hist: [], winners: [] }; },
+    init() { return { phase: 'ready', mode: 'reaction', rid: 0, res: {}, round: 0, rounds: 1, tot: {}, fin: {}, hist: [], winners: [] }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
       if (a.a === 'start' && host && (s.phase === 'ready' || s.phase === 'final') && (a.v === 'reaction' || a.v === 'tap')) {
-        s.mode = a.v; s.rounds = a.v === 'reaction' ? RT_ROUNDS : 1; s.round = 1; s.tot = {}; s.hist = []; s.winners = [];
+        s.mode = a.v; s.rounds = a.v === 'reaction' ? RT_ROUNDS : 1; s.round = 1; s.tot = {}; s.fin = {}; s.hist = []; s.winners = [];
         begin(s, ctx);
       } else if (a.a === 'next' && host && s.phase === 'result' && s.round < s.rounds) {
         s.round++; begin(s, ctx);
@@ -70,8 +75,8 @@ Games.reflex = (() => {
       }
       if (s.phase === 'final') {
         const ids = [...new Set(s.hist.flatMap(h => Object.keys(h)))];
-        v.rows = ids.map(id => ({ name: U.name(players, id), cells: s.hist.map(h => h[id]), pts: s.tot[id] || 0, best: Math.max(0, ...s.hist.map(h => h[id] || 0)) }))
-          .sort((a, b) => s.mode === 'reaction' ? b.pts - a.pts : b.best - a.best);
+        v.rows = ids.map(id => ({ name: U.name(players, id), cells: s.hist.map(h => h[id]), tot: s.tot[id] || 0, pts: s.fin[id] || 0, best: Math.max(0, ...s.hist.map(h => h[id] || 0)) }))
+          .sort((a, b) => s.mode === 'reaction' ? b.tot - a.tot : b.best - a.best);
         v.winners = s.winners.map(id => U.name(players, id)); v.title = TITLES[s.mode];
       }
       return v;
@@ -120,11 +125,11 @@ Games.reflex = (() => {
         ${ui.isHost ? '<button class="btn mt" data-a="next">다음 라운드</button>' : '<p class="muted mt">진행자가 다음 라운드를 시작해요…</p>'}`;
       else {
         const rt = v.mode === 'reaction';
-        const head = rt ? Array.from({ length: v.rounds }, (_, i) => `<th>${i + 1}R</th>`).join('') : '<th>연타</th>';
+        const head = rt ? Array.from({ length: v.rounds }, (_, i) => `<th>${i + 1}R</th>`).join('') + '<th>순위점 합</th>' : '<th>연타</th>';
         const cell = c => c === undefined ? '–' : rt ? (c < 0 ? '❌' : c + 'ms') : c + '회';
         body = `${v.winners.length ? U.winBox(rt ? '🏆 반응속도 우승' : '🏆 연타 우승', v.winners, v.title) : '<p class="muted">우승자가 없어요 😢</p>'}
           <div class="tbl-wrap"><table class="tbl"><tr><th>순위</th><th>이름</th>${head}<th>점수</th></tr>
-          ${v.rows.map((r, i) => `<tr><td>${i + 1}위</td><td><b>${E(r.name)}</b></td>${r.cells.map(c => `<td>${cell(c)}</td>`).join('')}<td><b>+${r.pts}</b></td></tr>`).join('')}</table></div>`;
+          ${v.rows.map((r, i) => `<tr><td>${i + 1}위</td><td><b>${E(r.name)}</b></td>${r.cells.map(c => `<td>${cell(c)}</td>`).join('')}${rt ? `<td>${r.tot}</td>` : ''}<td><b>+${r.pts}</b></td></tr>`).join('')}</table></div>`;
       }
       U.set(el, `<h2>⚡ 반응속도 · 연타${v.phase === 'final' ? ' · 최종 결산' : ''}</h2>${rtag}${body}${menu}`);
       paint(el, st);

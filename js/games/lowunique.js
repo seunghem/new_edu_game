@@ -21,7 +21,7 @@ Games.lowunique = (() => {
     s.phase = 'final';
     const ids = [...new Set([...s.ids, ...Object.keys(s.wins)])];
     const list = ids.map(id => [id, s.wins[id] || 0]).sort((a, b) => b[1] - a[1]);
-    s.pts = U.rankPts(list);
+    s.pts = U.rankPts(list, U.RANK_PTS_HI);
     for (const [id, n] of list) if (!n) s.pts[id] = 0; // 한 번도 못 얻은 사람은 점수 없음
     for (const [id] of list) ctx.addScore(id, s.pts[id]);
     s.winners = list.length && list[0][1] > 0 ? list.filter(([, n]) => n === list[0][1]).map(([id]) => id) : [];

@@ -80,14 +80,14 @@ Games.draw = (() => {
         const ok = U.norm(a.v) === U.norm(s.word);
         s.guesses.push({ pid, text: ok ? '' : String(a.v).slice(0, 40), ok });
         if (ok) {
-          // 첫 정답자: 100점 + 10초 타이머 시작. 이후엔 남은 시간에 비례(최소 10점)
+          // 첫 정답자: 50점 + 10초 타이머 시작. 이후엔 남은 시간에 비례(최소 5점)
           if (!s.deadline) {
             s.deadline = Date.now() + SOLVE_WINDOW;
             const ri = s.ri;
             setTimeout(() => { if (s.ri === ri && s.phase === 'draw') { s.phase = 'reveal'; ctx.push(); } }, SOLVE_WINDOW + 700);
-            ctx.addScore(pid, 100);
-          } else ctx.addScore(pid, Math.max(10, Math.round(100 * (s.deadline - Date.now()) / SOLVE_WINDOW)));
-          s.solved.push(pid); ctx.addScore(s.drawer, 20);
+            ctx.addScore(pid, 50);
+          } else ctx.addScore(pid, Math.max(5, Math.round(50 * (s.deadline - Date.now()) / SOLVE_WINDOW)));
+          s.solved.push(pid); ctx.addScore(s.drawer, 10);
           if (allSolved(s, ctx)) s.phase = 'reveal';
         }
       } else if (a.a === 'reveal' && (host || pid === s.drawer) && s.phase === 'draw') {

@@ -40,7 +40,7 @@ Games.betray = (() => {
     });
     // 합계 점수 순위대로 점수 반영(동점이면 같은 점수) + 1등에게 칭호
     const list = s.ids.map(id => [id, s.hist[id].reduce((t, x) => t + x.d, 0)]).sort((a, b) => b[1] - a[1]);
-    s.pts = U.rankPts(list);
+    s.pts = U.rankPts(list, U.RANK_PTS_HI);
     for (const [id] of list) ctx.addScore(id, s.pts[id]);
     s.winners = list.length ? list.filter(([, t]) => t === list[0][1]).map(([id]) => id) : [];
     for (const id of s.winners) ctx.addTitle(id, TITLE);

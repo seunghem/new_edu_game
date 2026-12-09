@@ -11,9 +11,10 @@ window.U = {
   },
   // 순위 점수 (동점이면 같은 점수). list = [[id, 값], ...] 값이 큰 순으로 정렬해서 전달
   RANK_PTS: [100, 70, 50, 30, 20, 10],
-  rankPts(list) {
+  RANK_PTS_HI: [200, 140, 100, 60, 40, 20], // 귤 / 최저 유일 숫자 / 칼을 꽂아? 용
+  rankPts(list, table = U.RANK_PTS) {
     const m = {};
-    list.forEach(([id, v]) => { m[id] = U.RANK_PTS[Math.min(list.findIndex(x => x[1] === v), U.RANK_PTS.length - 1)]; });
+    list.forEach(([id, v]) => { m[id] = table[Math.min(list.findIndex(x => x[1] === v), table.length - 1)]; });
     return m;
   },
   // 우승자 + 칭호 배너
