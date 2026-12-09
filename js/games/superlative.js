@@ -22,17 +22,19 @@ Games.superlative = (() => {
     const max = Math.max(0, ...Object.values(c));
     s.winners = max ? Object.keys(c).filter(id => c[id] === max) : [];
     for (const id of s.winners) ctx.addTitle(id, QS[s.i].t);
+    s.hist.push({ t: QS[s.i].t, ids: s.winners });
   }
 
   return {
     id: 'superlative', title: '내 첫인상 어때', emoji: '🏅', desc: '익명으로 서로의 첫인상을 지목하고 웃어 봐요.', min: 2,
-    init() { return { i: 0, votes: {}, winners: [], phase: 'vote' }; },
+    init() { return { i: 0, votes: {}, winners: [], hist: [], phase: 'vote' }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
       if (a.a === 'vote' && s.phase === 'vote' && ctx.online().includes(a.v)) {
         s.votes[pid] = a.v;
         if (ctx.online().every(id => id in s.votes)) reveal(s, ctx);
       } else if (a.a === 'reveal' && host && s.phase === 'vote' && Object.keys(s.votes).length) reveal(s, ctx);
+      else if (a.a === 'finish' && host && s.phase === 'reveal' && s.i === QS.length - 1) s.phase = 'final';
       else if (a.a === 'next' && host && s.phase === 'reveal' && s.i < QS.length - 1) { s.i++; s.votes = {}; s.winners = []; s.phase = 'vote'; }
     },
     view(s, pid, ctx) {
@@ -41,6 +43,11 @@ Games.superlative = (() => {
         phase: s.phase, q: QS[s.i].q, i: s.i + 1, n: QS.length, last: s.i === QS.length - 1, my: s.votes[pid] || null, done: Object.keys(s.votes).length, total: ctx.online().length,
         cands: players.filter(p => ctx.online().includes(p.id)).map(p => ({ id: p.id, name: p.name })),
       };
+      if (s.phase === 'final') {
+        v.hist = s.hist.map(h => ({ t: h.t, names: h.ids.map(id => U.name(players, id)) }));
+        v.rank = players.filter(p => !p.watch).map(p => ({ name: p.name, titles: p.titles || [] }))
+          .sort((a, b) => b.titles.length - a.titles.length);
+      }
       if (s.phase === 'reveal') {
         const c = {};
         for (const t of Object.values(s.votes)) c[t] = (c[t] || 0) + 1;
@@ -51,6 +58,16 @@ Games.superlative = (() => {
     },
     render(el, v, ui) {
       const E = U.esc;
+      if (v.phase === 'final') {
+        const most = v.rank.length ? v.rank[0].titles.length : 0;
+        U.set(el, `<h2>🏅 내 첫인상 어때 · 최종 결산</h2>
+          ${most ? `<div class="role"><div>🎖 칭호 최다 보유</div><div class="w">${v.rank.filter(r => r.titles.length === most).map(r => E(r.name)).join(' · ')}</div><div class="muted">${most}개 획득</div></div>` : ''}
+          <h3 class="mt">👤 참가자별 칭호</h3>
+          <ul class="list">${v.rank.map(r => `<li><b>${E(r.name)}</b> ${r.titles.length ? r.titles.map(t => `<span class="title-badge">${E(t)}</span>`).join('') : '<span class="muted">칭호 없음</span>'}</li>`).join('')}</ul>
+          <h3 class="mt">📜 칭호 수여 내역</h3>
+          <ul class="list">${v.hist.map(h => `<li><span class="title-badge">${E(h.t)}</span> ${h.names.length ? h.names.map(E).join(' · ') : '<span class="muted">수상자 없음</span>'}</li>`).join('')}</ul>`);
+        return;
+      }
       let body;
       if (v.phase === 'vote') {
         body = `<div class="pick-grid">${v.cands.map(p => `<button class="pick ${v.my === p.id ? 'sel' : ''}" data-a="vote" data-v="${p.id}">${E(p.name)}</button>`).join('')}</div>
@@ -60,7 +77,7 @@ Games.superlative = (() => {
         body = `<div class="role"><div class="title-badge big">${E(v.title)}</div><div class="w">${v.top.map(E).join(' · ')}</div></div>
           <div class="iv-box"><b>🎤 인터뷰 질문</b><div>${E(v.iv)}</div></div>
           <ul class="list">${v.result.map(r => `<li>${E(r.name)} <b>${'🟦'.repeat(r.n)}</b> ${r.n}표</li>`).join('')}</ul>
-          ${ui.isHost && !v.last ? '<button class="btn mt" data-a="next">다음 질문</button>' : ''}${v.last ? '<p class="muted mt">마지막 질문이었어요! 🎉</p>' : ''}`;
+          ${ui.isHost && !v.last ? '<button class="btn mt" data-a="next">다음 질문</button>' : ''}${v.last && ui.isHost ? '<button class="btn mt" data-a="finish">🎉 최종 결산 보기</button>' : ''}${v.last && !ui.isHost ? '<p class="muted mt">마지막 질문이었어요! 🎉</p>' : ''}`;
       }
       U.set(el, `<h2>🏅 내 첫인상 어때</h2><span class="tag">${v.i} / ${v.n}</span><div class="big-q">${E(v.q)}</div>${body}`);
     },
