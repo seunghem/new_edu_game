@@ -2,7 +2,7 @@
 // 상대, 선택, 점수는 모든 라운드가 끝난 뒤에야 한꺼번에 공개한다.
 // 협력+협력: 각 +2 / 배신+협력: 배신 +3, 협력 0 / 배신+배신: 각 -2
 Games.betray = (() => {
-  const MAX_ROUNDS = 5;
+  const MAX_ROUNDS = 5, TITLE = '냉혹한 승부사';
 
   function schedule(ids) {
     const a = U.shuffle(ids);
@@ -34,11 +34,16 @@ Games.betray = (() => {
         if (a && b) {
           const ca = s.rec[r][a] || 'C', cb = s.rec[r][b] || 'C'; // 미선택은 협력 처리
           const da = delta(ca, cb), db = delta(cb, ca);
-          ctx.addScore(a, da); ctx.addScore(b, db);
           s.hist[a][r] = { opp: b, me: ca, d: da }; s.hist[b][r] = { opp: a, me: cb, d: db };
         } else { const x = a || b; if (x) s.hist[x][r] = { opp: null, me: null, d: 0 }; }
       }
     });
+    // 합계 점수 순위대로 점수 반영(동점이면 같은 점수) + 1등에게 칭호
+    const list = s.ids.map(id => [id, s.hist[id].reduce((t, x) => t + x.d, 0)]).sort((a, b) => b[1] - a[1]);
+    s.pts = U.rankPts(list);
+    for (const [id] of list) ctx.addScore(id, s.pts[id]);
+    s.winners = list.length ? list.filter(([, t]) => t === list[0][1]).map(([id]) => id) : [];
+    for (const id of s.winners) ctx.addTitle(id, TITLE);
   }
 
   return {
@@ -46,7 +51,7 @@ Games.betray = (() => {
     init(ctx) {
       const ids = ctx.online(), hist = {};
       ids.forEach(id => { hist[id] = []; });
-      return { phase: 'choose', sched: schedule(ids), r: 0, ch: {}, rec: [], hist, ids };
+      return { phase: 'choose', sched: schedule(ids), r: 0, ch: {}, rec: [], hist, ids, pts: {}, winners: [] };
     },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
@@ -67,7 +72,7 @@ Games.betray = (() => {
       } else {
         const rows = s.ids.map(id => {
           const h = s.hist[id];
-          return { name: nm(id), cells: h.map(x => ({ opp: nm(x.opp), me: x.me, d: x.d })), total: h.reduce((t, x) => t + x.d, 0),
+          return { name: nm(id), pts: s.pts[id], cells: h.map(x => ({ opp: nm(x.opp), me: x.me, d: x.d })), total: h.reduce((t, x) => t + x.d, 0),
             coop: h.filter(x => x.me === 'C').length, betray: h.filter(x => x.me === 'D').length };
         });
         rows.sort((a, b) => b.total - a.total); // 최종 점수가 높은 순
@@ -76,6 +81,7 @@ Games.betray = (() => {
         v.masterCoop = mc > 0 ? rows.filter(r => r.coop === mc).map(r => r.name) : [];
         v.kingBetray = mb > 0 ? rows.filter(r => r.betray === mb).map(r => r.name) : [];
         v.maxCoop = mc; v.maxBetray = mb;
+        v.winners = s.winners.map(nm); v.title = TITLE;
       }
       return v;
     },
@@ -94,15 +100,15 @@ Games.betray = (() => {
       } else {
         const head = Array.from({ length: v.rounds }, (_, i) => `<th>${i + 1}R</th>`).join('');
         const titles = (arr, n) => arr.length ? arr.map(E).join(', ') + ` (${n}회)` : '해당 없음';
-        body = `<div class="cards"><div class="card"><div class="emoji">🤝</div><h3>협력의 대가</h3><p><b>${titles(v.masterCoop, v.maxCoop)}</b></p></div>
+        body = `${v.winners.length ? U.winBox('🏆 최종 1위', v.winners, v.title) : ''}<div class="cards"><div class="card"><div class="emoji">🤝</div><h3>협력의 대가</h3><p><b>${titles(v.masterCoop, v.maxCoop)}</b></p></div>
           <div class="card"><div class="emoji">👑🗡️</div><h3>통수의 제왕</h3><p><b>${titles(v.kingBetray, v.maxBetray)}</b></p></div></div>
-          <div class="tbl-wrap"><table class="tbl"><tr><th>순위</th><th>이름</th>${head}<th>합계</th></tr>
+          <div class="tbl-wrap"><table class="tbl"><tr><th>순위</th><th>이름</th>${head}<th>합계</th><th>점수</th></tr>
           ${v.rows.map((r, i) => `<tr><td>${i + 1}위</td><td><b>${E(r.name)}</b>${v.masterCoop.includes(r.name) ? ' 🤝' : ''}${v.kingBetray.includes(r.name) ? ' 👑' : ''}</td>
             ${r.cells.map(c => c.opp ? `<td>${E(c.opp)}<br>${ic(c.me)} <span class="${c.d < 0 ? 'neg' : c.d > 0 ? 'pos' : ''}">${sg(c.d)}</span></td>` : '<td class="muted">부전승</td>').join('')}
-            <td><b>${sg(r.total)}</b></td></tr>`).join('')}</table></div>
+            <td><b>${sg(r.total)}</b></td><td><b>+${r.pts}</b></td></tr>`).join('')}</table></div>
           ${ui.isHost ? '<button class="btn mt" data-a="again">한 판 더</button>' : ''}`;
       }
-      const title = v.phase === 'end' ? '🏁 최종 결과 공개' : `${v.round} / ${v.total} 라운드`;
+      const title = v.phase === 'end' ? '🏁 최종 결산' : `${v.round} / ${v.total} 라운드`;
       U.set(el, `<h2>🗡️ 내 뒤에 칼을 꽂아?</h2><span class="tag">${title}</span>${body}`);
     },
   };

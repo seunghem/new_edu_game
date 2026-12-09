@@ -1,11 +1,25 @@
 Games.reflex = (() => {
-  const PTS = [100, 70, 50, 30, 20, 10], TAP_MS = 10000;
+  const PTS = [100, 70, 50, 30, 20, 10], TAP_MS = 10000, RT_ROUNDS = 3;
+  const TITLES = { reaction: '인간 광센서', tap: '인간 매크로' };
 
+  function begin(s, ctx) {
+    s.phase = 'run'; s.rid++; s.res = {};
+    const rid = s.rid, mode = s.mode;
+    const delay = mode === 'reaction' ? 2000 + Math.random() * 3500 : 1800;
+    setTimeout(() => { if (s.rid === rid && s.phase === 'run') ctx.relay({ type: mode === 'reaction' ? 'go' : 'tapstart', rid }); }, delay);
+  }
   function finish(s, ctx) {
-    s.phase = 'result';
     const ent = Object.entries(s.res);
     const ok = s.mode === 'reaction' ? ent.filter(([, v]) => v > 0).sort((a, b) => a[1] - b[1]) : ent.sort((a, b) => b[1] - a[1]);
-    ok.forEach(([id], i) => ctx.addScore(id, PTS[Math.min(i, PTS.length - 1)]));
+    ok.forEach(([id], i) => { const p = PTS[Math.min(i, PTS.length - 1)]; ctx.addScore(id, p); s.tot[id] = (s.tot[id] || 0) + p; });
+    s.hist.push({ ...s.res });
+    if (s.round < s.rounds) { s.phase = 'result'; return; }
+    // 마지막 라운드: 최종 결산 + 우승자 칭호 (반응속도=합계 점수, 연타=최다 연타)
+    s.phase = 'final';
+    const key = s.mode === 'reaction' ? Object.entries(s.tot) : Object.entries(s.res);
+    const max = Math.max(0, ...key.map(([, v]) => v));
+    s.winners = max ? key.filter(([, v]) => v === max).map(([id]) => id) : [];
+    for (const id of s.winners) ctx.addTitle(id, TITLES[s.mode]);
   }
 
   const mineOf = (v, st) => v.mine !== null ? v.mine : (st.sentRid === v.rid ? st.local : null);
@@ -31,14 +45,14 @@ Games.reflex = (() => {
 
   return {
     id: 'reflex', title: '반응속도 · 연타', emoji: '⚡', desc: '초록불에 번개처럼 클릭! 또는 10초 연타 대결.', min: 1,
-    init() { return { phase: 'ready', mode: 'reaction', rid: 0, res: {} }; },
+    init() { return { phase: 'ready', mode: 'reaction', rid: 0, res: {}, round: 0, rounds: 1, tot: {}, hist: [], winners: [] }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
-      if (a.a === 'start' && host && s.phase !== 'run' && (a.v === 'reaction' || a.v === 'tap')) {
-        s.mode = a.v; s.phase = 'run'; s.rid++; s.res = {};
-        const rid = s.rid, mode = a.v;
-        const delay = mode === 'reaction' ? 2000 + Math.random() * 3500 : 1800;
-        setTimeout(() => { if (s.rid === rid && s.phase === 'run') ctx.relay({ type: mode === 'reaction' ? 'go' : 'tapstart', rid }); }, delay);
+      if (a.a === 'start' && host && (s.phase === 'ready' || s.phase === 'final') && (a.v === 'reaction' || a.v === 'tap')) {
+        s.mode = a.v; s.rounds = a.v === 'reaction' ? RT_ROUNDS : 1; s.round = 1; s.tot = {}; s.hist = []; s.winners = [];
+        begin(s, ctx);
+      } else if (a.a === 'next' && host && s.phase === 'result' && s.round < s.rounds) {
+        s.round++; begin(s, ctx);
       } else if (s.phase === 'run' && !(pid in s.res) && ['early', 'react', 'tap'].includes(a.a)) {
         if (a.a === 'early' && s.mode === 'reaction') s.res[pid] = -1;
         else if (a.a === 'react' && s.mode === 'reaction') s.res[pid] = Math.max(1, Math.round(+a.v || 0));
@@ -49,10 +63,16 @@ Games.reflex = (() => {
     },
     view(s, pid, ctx) {
       const players = ctx.players();
-      const v = { phase: s.phase, mode: s.mode, rid: s.rid, mine: pid in s.res ? s.res[pid] : null, done: Object.keys(s.res).length, total: ctx.online().length };
+      const v = { phase: s.phase, mode: s.mode, rid: s.rid, round: s.round, rounds: s.rounds, mine: pid in s.res ? s.res[pid] : null, done: Object.keys(s.res).length, total: ctx.online().length };
       if (s.phase === 'result') {
         v.board = Object.entries(s.res).map(([id, x]) => ({ name: U.name(players, id), v: x }))
           .sort((a, b) => s.mode === 'reaction' ? ((a.v < 0) - (b.v < 0)) || a.v - b.v : b.v - a.v);
+      }
+      if (s.phase === 'final') {
+        const ids = [...new Set(s.hist.flatMap(h => Object.keys(h)))];
+        v.rows = ids.map(id => ({ name: U.name(players, id), cells: s.hist.map(h => h[id]), pts: s.tot[id] || 0, best: Math.max(0, ...s.hist.map(h => h[id] || 0)) }))
+          .sort((a, b) => s.mode === 'reaction' ? b.pts - a.pts : b.best - a.best);
+        v.winners = s.winners.map(id => U.name(players, id)); v.title = TITLES[s.mode];
       }
       return v;
     },
@@ -87,16 +107,26 @@ Games.reflex = (() => {
     render(el, v, ui) {
       const st = el._st, E = U.esc;
       st.ui = ui; st.v = v;
-      const menu = ui.isHost && v.phase !== 'run'
-        ? `<div class="row-flex mt"><button class="btn" data-a="start" data-v="reaction">⚡ 반응속도 시작</button><button class="btn" data-a="start" data-v="tap">👆 10초 연타 시작</button></div>` : '';
+      const menu = ui.isHost && (v.phase === 'ready' || v.phase === 'final')
+        ? `<div class="row-flex mt"><button class="btn" data-a="start" data-v="reaction">⚡ 반응속도 시작 (${RT_ROUNDS}라운드)</button><button class="btn" data-a="start" data-v="tap">👆 10초 연타 시작</button></div>` : '';
+      const rtag = v.mode === 'reaction' && v.phase !== 'ready' && v.phase !== 'final' ? `<span class="tag">${v.round} / ${v.rounds} 라운드</span>` : '';
       let body = '';
-      if (v.phase === 'ready') body = `<p>${ui.isHost ? '모드를 골라 시작하세요.' : '진행자가 시작하기를 기다려요.'}</p>`;
+      if (v.phase === 'ready') body = `<p>${ui.isHost ? '모드를 골라 시작하세요.' : '진행자가 시작하기를 기다려요.'}</p><p class="muted">반응속도는 한 번 시작하면 ${RT_ROUNDS}라운드, 연타는 1라운드예요.</p>`;
       else if (v.phase === 'run') body = `<div id="pad" class="pad wait" data-p="pad"></div>
         <p class="muted mt">제출 ${v.done} / ${v.total}명</p>
         ${ui.isHost ? '<button class="btn alt" data-a="finish">지금 결과 보기</button>' : ''}`;
-      else body = `<h3>${v.mode === 'reaction' ? '⚡ 반응속도 결과' : '👆 연타 결과'}</h3><ul class="list">${v.board.map((r, i) =>
-        `<li>${i + 1}위 <b>${E(r.name)}</b> — ${v.mode === 'reaction' ? (r.v < 0 ? '부정 출발 ❌' : r.v + 'ms') : r.v + '회'}</li>`).join('')}</ul>`;
-      U.set(el, `<h2>⚡ 반응속도 · 연타</h2>${body}${menu}`);
+      else if (v.phase === 'result') body = `<h3>⚡ ${v.round}라운드 결과</h3><ul class="list">${v.board.map((r, i) =>
+        `<li>${i + 1}위 <b>${E(r.name)}</b> — ${r.v < 0 ? '부정 출발 ❌' : r.v + 'ms'}</li>`).join('')}</ul>
+        ${ui.isHost ? '<button class="btn mt" data-a="next">다음 라운드</button>' : '<p class="muted mt">진행자가 다음 라운드를 시작해요…</p>'}`;
+      else {
+        const rt = v.mode === 'reaction';
+        const head = rt ? Array.from({ length: v.rounds }, (_, i) => `<th>${i + 1}R</th>`).join('') : '<th>연타</th>';
+        const cell = c => c === undefined ? '–' : rt ? (c < 0 ? '❌' : c + 'ms') : c + '회';
+        body = `${v.winners.length ? U.winBox(rt ? '🏆 반응속도 우승' : '🏆 연타 우승', v.winners, v.title) : '<p class="muted">우승자가 없어요 😢</p>'}
+          <div class="tbl-wrap"><table class="tbl"><tr><th>순위</th><th>이름</th>${head}<th>점수</th></tr>
+          ${v.rows.map((r, i) => `<tr><td>${i + 1}위</td><td><b>${E(r.name)}</b></td>${r.cells.map(c => `<td>${cell(c)}</td>`).join('')}<td><b>+${r.pts}</b></td></tr>`).join('')}</table></div>`;
+      }
+      U.set(el, `<h2>⚡ 반응속도 · 연타${v.phase === 'final' ? ' · 최종 결산' : ''}</h2>${rtag}${body}${menu}`);
       paint(el, st);
     },
   };

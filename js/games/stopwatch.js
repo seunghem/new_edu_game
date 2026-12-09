@@ -1,15 +1,18 @@
 // 시간 맞히기: 방장이 목표 시간을 정하고, 시작을 누른 뒤 목표 시간에 가장 가깝게 정지한 사람이 승리.
 // 목표가 3초 이하면 처음부터 타이머를 숨기고, 그보다 길면 3초 뒤에 숨긴다.
 Games.stopwatch = (() => {
-  const PTS = [100, 70, 50, 30, 20, 10], BLIND_AFTER = 3, PRESETS = [2, 3, 5, 7, 10, 15, 20, 30];
+  const PTS = [100, 70, 50, 30, 20, 10], BLIND_AFTER = 3, TITLE = '칼퇴 감지 센서', PRESETS = [2, 3, 5, 7, 10, 15, 20, 30];
   const fmt = ms => (ms / 1000).toFixed(3);
   const diffOf = (ms, t) => Math.abs(ms - t * 1000);
   const blindFrom = v => v.target <= BLIND_AFTER ? 0 : (v.blind ? BLIND_AFTER * 1000 : Infinity);
 
   function reveal(s, ctx) {
     s.phase = 'reveal';
-    Object.entries(s.res).sort((a, b) => diffOf(a[1], s.target) - diffOf(b[1], s.target))
-      .forEach(([id, ms], i) => ctx.addScore(id, PTS[Math.min(i, PTS.length - 1)] + (diffOf(ms, s.target) <= 100 ? 30 : 0)));
+    const ent = Object.entries(s.res).sort((a, b) => diffOf(a[1], s.target) - diffOf(b[1], s.target));
+    ent.forEach(([id, ms], i) => ctx.addScore(id, PTS[Math.min(i, PTS.length - 1)] + (diffOf(ms, s.target) <= 100 ? 30 : 0)));
+    // 목표 시간에 가장 가까운 사람(동점이면 모두)에게 칭호
+    s.winners = ent.length ? ent.filter(([, ms]) => diffOf(ms, s.target) === diffOf(ent[0][1], s.target)).map(([id]) => id) : [];
+    for (const id of s.winners) ctx.addTitle(id, TITLE);
   }
 
   function paint(el, st) {
@@ -27,7 +30,7 @@ Games.stopwatch = (() => {
 
   return {
     id: 'stopwatch', title: '시간 맞히기', emoji: '⏱️', desc: '방장이 정한 시간에 정확히 정지! 가장 가까운 사람이 승리.', min: 1,
-    init() { return { phase: 'setup', rid: 0, target: 10, res: {}, blind: true }; },
+    init() { return { phase: 'setup', rid: 0, target: 10, res: {}, blind: true, winners: [] }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
       if (a.a === 'start' && host && (s.phase === 'setup' || s.phase === 'reveal')) {
@@ -44,6 +47,7 @@ Games.stopwatch = (() => {
       const players = ctx.players();
       const v = { phase: s.phase, rid: s.rid, target: s.target, blind: s.blind, mine: pid in s.res ? s.res[pid] : null, done: Object.keys(s.res).length, total: ctx.online().length };
       if (s.phase === 'reveal') {
+        v.winners = s.winners.map(id => U.name(players, id)); v.title = TITLE;
         v.board = Object.entries(s.res).sort((a, b) => diffOf(a[1], s.target) - diffOf(b[1], s.target))
           .map(([id, ms]) => ({ name: U.name(players, id), ms, diff: ms - s.target * 1000 }));
       }
@@ -78,7 +82,7 @@ Games.stopwatch = (() => {
              <div class="row-flex mt"><input id="swcustom" type="number" min="0.5" max="120" step="0.5" placeholder="직접 입력 (초)" data-enter="#swcustom-btn"><button id="swcustom-btn" class="btn" data-a="start" data-input="#swcustom">시작</button></div>`
           : `<p class="muted mt">${v.phase === 'setup' ? '진행자가 목표 시간을 정하는 중…' : '진행자가 다음 시간을 고르는 중…'}</p>`;
         const res = v.phase === 'reveal'
-          ? `<h3>🏁 목표 ${v.target}초 결과</h3><ul class="list">${v.board.map((r, i) => `<li>${i + 1}위 <b>${E(r.name)}</b> — ${fmt(r.ms)}초 <span class="tag ${Math.abs(r.diff) <= 100 ? 'ok' : ''}">${r.diff >= 0 ? '+' : '-'}${fmt(Math.abs(r.diff))}</span></li>`).join('')}</ul>` : '';
+          ? `<h3>🏁 목표 ${v.target}초 · 최종 결산</h3>${v.winners.length ? U.winBox('🏆 가장 정확했어요', v.winners, v.title) : ''}<ul class="list">${v.board.map((r, i) => `<li>${i + 1}위 <b>${E(r.name)}</b> — ${fmt(r.ms)}초 <span class="tag ${Math.abs(r.diff) <= 100 ? 'ok' : ''}">${r.diff >= 0 ? '+' : '-'}${fmt(Math.abs(r.diff))}</span></li>`).join('')}</ul>` : '';
         U.set(el, `<h2>⏱️ 시간 맞히기</h2>${res}${v.phase === 'setup' ? '<p>방장이 정한 시간에 <b>정확히</b> 정지 버튼을 누르세요! 목표가 3초 이하면 처음부터 타이머가 보이지 않아요.</p>' : ''}${chooser}`);
         return;
       }

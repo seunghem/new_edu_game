@@ -9,6 +9,18 @@ window.U = {
     }
     return a;
   },
+  // 순위 점수 (동점이면 같은 점수). list = [[id, 값], ...] 값이 큰 순으로 정렬해서 전달
+  RANK_PTS: [100, 70, 50, 30, 20, 10],
+  rankPts(list) {
+    const m = {};
+    list.forEach(([id, v]) => { m[id] = U.RANK_PTS[Math.min(list.findIndex(x => x[1] === v), U.RANK_PTS.length - 1)]; });
+    return m;
+  },
+  // 우승자 + 칭호 배너
+  winBox(label, names, title, sub) {
+    const E = U.esc;
+    return `<div class="role"><div>${label}</div><div class="title-badge big">${E(title)}</div><div class="w">${names.map(E).join(' · ')}</div>${sub ? `<div class="muted">${sub}</div>` : ''}</div>`;
+  },
   pick: a => a[Math.floor(Math.random() * a.length)],
   norm: s => String(s || '').replace(/\s+/g, '').toLowerCase(),
   // 같은 HTML이면 DOM을 다시 쓰지 않는다 (입력 중인 텍스트/포커스 보호)

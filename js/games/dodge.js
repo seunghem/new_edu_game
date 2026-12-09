@@ -1,7 +1,7 @@
 // 닷지: 방향키(또는 WASD / 화면 드래그)로 총알을 피해 오래 살아남기.
 // 모두 같은 시드의 총알 패턴으로 각자 플레이하고, 생존 시간으로 순위를 매긴다.
 Games.dodge = (() => {
-  const W = 600, H = 400, PR = 5, BR = 4, SPEED = 230, PTS = [100, 70, 50, 30, 20, 10];
+  const W = 600, H = 400, PR = 5, BR = 4, SPEED = 230, PTS = [100, 70, 50, 30, 20, 10], TITLE = '회피형 인간';
 
   function rng(seed) {
     return () => {
@@ -13,7 +13,11 @@ Games.dodge = (() => {
   }
   function finish(s, ctx) {
     s.phase = 'result';
-    Object.entries(s.res).sort((a, b) => b[1] - a[1]).forEach(([id], i) => ctx.addScore(id, PTS[Math.min(i, PTS.length - 1)]));
+    const ent = Object.entries(s.res).sort((a, b) => b[1] - a[1]);
+    ent.forEach(([id], i) => ctx.addScore(id, PTS[Math.min(i, PTS.length - 1)]));
+    // 가장 오래 살아남은 사람(동점이면 모두)에게 칭호
+    s.winners = ent.length ? ent.filter(([, ms]) => ms === ent[0][1]).map(([id]) => id) : [];
+    for (const id of s.winners) ctx.addTitle(id, TITLE);
   }
 
   function idle(c, text) {
@@ -97,7 +101,7 @@ Games.dodge = (() => {
 
   return {
     id: 'dodge', title: '피해봐', emoji: '🔫', desc: '방향키로 총알을 피해 끝까지 살아남아라!', min: 1,
-    init() { return { phase: 'ready', rid: 0, seed: 0, res: {} }; },
+    init() { return { phase: 'ready', rid: 0, seed: 0, res: {}, winners: [] }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
       if (a.a === 'start' && host && s.phase !== 'play') { s.phase = 'play'; s.rid++; s.seed = Math.floor(Math.random() * 1e9); s.res = {}; }
@@ -109,6 +113,7 @@ Games.dodge = (() => {
     view(s, pid, ctx) {
       const players = ctx.players();
       const v = { phase: s.phase, rid: s.rid, seed: s.seed, mine: pid in s.res ? s.res[pid] : null, done: Object.keys(s.res).length, total: ctx.online().length };
+      if (s.phase === 'result') { v.winners = s.winners.map(id => U.name(players, id)); v.title = TITLE; }
       if (s.phase === 'result') v.board = Object.entries(s.res).sort((a, b) => b[1] - a[1]).map(([id, ms]) => ({ name: U.name(players, id), ms }));
       return v;
     },
@@ -128,8 +133,8 @@ Games.dodge = (() => {
       let info, msg = '';
       if (v.phase === 'ready') info = '<h2>🔫 피해봐</h2><p>방향키(또는 WASD, 모바일은 화면 드래그)로 총알을 피하세요. 오래 버틴 순서대로 점수를 받아요!</p>';
       else if (v.phase === 'play') info = `<p class="muted">완주(탈락) ${v.done} / ${v.total}명 ${v.mine !== null ? '· 내 기록 ' + (v.mine / 1000).toFixed(2) + '초' : ''}</p>`;
-      else info = '<h3>🏁 결과</h3>';
-      if (v.phase === 'result') msg = `<ul class="list">${v.board.map((r, i) => `<li>${i + 1}위 <b>${E(r.name)}</b> — ${(r.ms / 1000).toFixed(2)}초</li>`).join('')}</ul>`;
+      else info = '<h3>🏁 최종 결산</h3>';
+      if (v.phase === 'result') msg = `${v.winners.length ? U.winBox('🏆 최후의 생존자', v.winners, v.title) : ''}<ul class="list">${v.board.map((r, i) => `<li>${i + 1}위 <b>${E(r.name)}</b> — ${(r.ms / 1000).toFixed(2)}초</li>`).join('')}</ul>`;
       if (ui.isHost) msg += v.phase === 'play' ? '<button class="btn alt mt" data-a="finish">지금 결과 보기</button>' : `<button class="btn mt" data-a="start">${v.phase === 'ready' ? '시작' : '다시 하기'}</button>`;
       U.set(el.querySelector('#dgi'), info);
       U.set(el.querySelector('#dgm'), msg);
