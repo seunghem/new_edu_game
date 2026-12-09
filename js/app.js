@@ -24,6 +24,7 @@
     online: () => H.players.filter(p => p.online && !p.watch).map(p => p.id),
     isHost: id => id === pid,
     addScore: (id, n) => { const p = H.players.find(x => x.id === id); if (p) p.score += n; },
+    addTitle: (id, t) => { const p = H.players.find(x => x.id === id); if (p) { p.titles = p.titles || []; if (!p.titles.includes(t)) p.titles.push(t); } },
     quiet: () => { H.quiet = true; },
     push: () => pushAll(),
     relay: (ev, except) => {
@@ -44,7 +45,7 @@
   function buildView(id) {
     const v = {
       t: 'view', code, hostId: pid, scene: H.scene,
-      players: H.players.map(p => ({ id: p.id, name: p.name, online: p.online, score: p.score, watch: !!p.watch })),
+      players: H.players.map(p => ({ id: p.id, name: p.name, online: p.online, score: p.score, titles: p.titles || [], watch: !!p.watch })),
       gv: null,
     };
     if (H.scene !== 'lobby') v.gv = G[H.scene].view(H.gs, id, ctx);
@@ -130,7 +131,7 @@
     stage.classList.toggle('watching', ui().watch);
     const sorted = [...view.players].sort((a, b) => b.score - a.score);
     $('#board').innerHTML = `<h3>🏆 점수판</h3>` + sorted.map((p, i) =>
-      `<div class="row"><span>${i + 1}. ${esc(p.name)}</span><b>${p.score}</b></div>`).join('');
+      `<div class="row"><span>${i + 1}. ${esc(p.name)}${(p.titles || []).map(t => `<span class="title-badge">${esc(t)}</span>`).join('')}</span><b>${p.score}</b></div>`).join('');
     $('#btn-lobby').classList.toggle('hidden', !(isHost && view.scene !== 'lobby'));
   }
 
