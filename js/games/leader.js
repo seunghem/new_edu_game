@@ -19,6 +19,12 @@ Games.leader = (() => {
     for (const t of Object.values(votes)) c[t] = (c[t] || 0) + 1;
     return c;
   }
+  function accHtml(E, h) {
+    const top = h.top.length ? h.top.map(E).join(' · ') : '투표 없음';
+    return `<details class="acc"><summary><span class="acc-q">${E(h.q)}</span><span class="acc-top">${top}</span></summary>
+      <ul class="list">${h.rows.length ? h.rows.map(r => `<li>${E(r.name)} <b>${'🟦'.repeat(r.n)}</b> ${r.n}표</li>`).join('') : '<li class="muted">투표가 없었어요</li>'}</ul></details>`;
+  }
+
   function reveal(s) {
     s.phase = 'reveal';
     const c = tally(s.votes);
@@ -48,25 +54,15 @@ Games.leader = (() => {
       };
       if (s.phase === 'reveal') { v.result = rows(tally(s.votes)); v.top = topOf(v.result); }
       if (s.phase === 'final') {
-        v.hist = s.hist.map((h, k) => ({ q: QS[k], top: topOf(rows(h.tally)), n: rows(h.tally).length ? rows(h.tally)[0].n : 0 }));
-        const total = {}, wins = {};
-        for (const h of s.hist) for (const [id, n] of Object.entries(h.tally)) total[id] = (total[id] || 0) + n;
-        s.hist.forEach(h => { const r = rows(h.tally); if (r.length) for (const id of Object.keys(h.tally)) if (h.tally[id] === Math.max(...Object.values(h.tally))) wins[id] = (wins[id] || 0) + 1; });
-        v.rank = players.filter(p => !p.watch).map(p => ({ name: p.name, votes: total[p.id] || 0, wins: wins[p.id] || 0 }))
-          .sort((a, b) => b.wins - a.wins || b.votes - a.votes);
+        v.hist = s.hist.map((h, k) => { const r = rows(h.tally); return { q: QS[k], top: topOf(r), rows: r }; });
       }
       return v;
     },
     render(el, v, ui) {
       const E = U.esc;
       if (v.phase === 'final') {
-        const best = v.rank.length ? v.rank[0] : null;
-        U.set(el, `<h2>🕶️ 팀장님 첫인상 어때 · 최종 결산</h2>
-          ${best && best.wins ? `<div class="role"><div>👑 최다 1위</div><div class="w">${v.rank.filter(r => r.wins === best.wins).map(r => E(r.name)).join(' · ')}</div><div class="muted">${best.wins}개 질문 1위</div></div>` : ''}
-          <h3 class="mt">📜 질문별 1위</h3>
-          <ul class="list">${v.hist.map((h, k) => `<li>${k + 1}. ${E(h.q)}<br><b>${h.top.length ? h.top.map(E).join(' · ') + ` (${h.n}표)` : '투표 없음'}</b></li>`).join('')}</ul>
-          <h3 class="mt">📊 전체 순위</h3>
-          <ul class="list">${v.rank.map((r, k) => `<li>${k + 1}. <b>${E(r.name)}</b> · 1위 ${r.wins}회 · 총 ${r.votes}표</li>`).join('')}</ul>`);
+        U.set(el, `<h2>🕶️ 팀장님 첫인상 어때 · 최종 결산</h2><p class="muted">질문을 누르면 투표 현황을 볼 수 있어요</p>
+          <div class="acc-list">${v.hist.map(h => accHtml(E, h)).join('')}</div>`);
         return;
       }
       let body;

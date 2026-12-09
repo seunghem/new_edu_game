@@ -102,3 +102,15 @@ canvas { width:100%; aspect-ratio:3/2; background:#fff; border:2px solid var(--l
 .iv-box { margin:10px 0; padding:12px 14px; border-radius:12px; background:var(--alt); border:1px dashed var(--pri); }
 .iv-box div { margin-top:4px; font-size:16px; font-weight:700; }
 @keyframes titleShine { from { background-position:0% 0; } to { background-position:200% 0; } }
+
+/* 결산 아코디언 */
+.acc-list { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.acc { border:1px solid var(--line); border-radius:12px; background:var(--alt); overflow:hidden; }
+.acc summary { list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:12px 38px 12px 14px; position:relative; }
+.acc summary::-webkit-details-marker { display:none; }
+.acc summary::after { content:'▾'; position:absolute; right:14px; top:50%; transform:translateY(-50%); transition:transform .2s; color:var(--pri); font-size:18px; }
+.acc[open] summary::after { transform:translateY(-50%) rotate(180deg); }
+.acc-q { flex:1 1 100%; font-weight:700; font-size:15px; }
+.acc-top { font-weight:800; color:var(--pri); }
+.acc .list { margin:0; padding:4px 14px 12px; }
+.acc .title-badge { margin:0; }

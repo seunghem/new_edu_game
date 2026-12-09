@@ -5,7 +5,7 @@ Games.superlative = (() => {
     { q: '알고 보면 가장 말이 많을 것 같은 사람은?', t: '봉인된 TMT', iv: '친한 친구들과 만나면 주로 말하는 편인가요, 듣는 편인가요?' },
     { q: '친해지면 첫인상과 가장 다를 것 같은 사람은?', t: '반전의 아이콘', iv: '첫인상과 다른 본인의 실제 성격은 어떤가요?' },
     { q: '단체 카톡방에서 가장 말을 많이 할 것 같은 사람은?', t: '카톡방 지박령', iv: '안 읽은 카톡이 쌓이는 편인가요, 바로 확인하는 편인가요?' },
-    { q: '아무하고나 5분 만에 친해질 것 같은 사람은?', t: '인싸', iv: '처음 만난 사람과 친해지는 본인만의 방법이 있나요?' },
+    { q: '아무하고나 5분 만에 친해질 것 같은 사람은?', t: '초인', iv: '처음 만난 사람과 친해지는 본인만의 방법이 있나요?' },
     { q: '가장 먼저 실장님과 친해질 것 같은 사람은?', t: '사내 외교관', iv: '실장님과 단둘이 식사한다면 무슨 이야기를 하실 건가요?' },
     { q: '10년 뒤 임원이 되어 있을 것 같은 사람은?', t: '차기 임원 내정자', iv: '본인이 생각하는 멋있는 상사의 모습은?' },
     { q: '10년 뒤에도 신입 동기 모임을 주최할 것 같은 사람은?', t: '종신 동기회장', iv: '첫 번째 동기 모임은 언제, 어디서 할까요?' },
@@ -13,6 +13,12 @@ Games.superlative = (() => {
     { q: '회사 생활을 드라마로 만들면 주인공일 것 같은 사람은?', t: '오피스 스타', iv: '주인공으로 출연한다면 천재형 vs 노력형?' },
     { q: '칼퇴 못해서 화가 나면 가장 먼저 티 날 것 같은 사람은?', t: '칼퇴의 화신', iv: '1시간 늦게 출근하기 vs 1시간 일찍 퇴근하기?' },
   ];
+
+  function accHtml(E, h, badge) {
+    const top = h.top.length ? h.top.map(E).join(' · ') : '투표 없음';
+    return `<details class="acc"><summary><span class="acc-q">${E(h.q)}</span>${badge ? `<span class="title-badge">${E(h.t)}</span>` : ''}<span class="acc-top">${top}</span></summary>
+      <ul class="list">${h.rows.length ? h.rows.map(r => `<li>${E(r.name)} <b>${'🟦'.repeat(r.n)}</b> ${r.n}표</li>`).join('') : '<li class="muted">투표가 없었어요</li>'}</ul></details>`;
+  }
 
   function reveal(s, ctx) {
     s.phase = 'reveal';
@@ -22,7 +28,13 @@ Games.superlative = (() => {
     const max = Math.max(0, ...Object.values(c));
     s.winners = max ? Object.keys(c).filter(id => c[id] === max) : [];
     for (const id of s.winners) ctx.addTitle(id, QS[s.i].t);
-    s.hist.push({ t: QS[s.i].t, ids: s.winners });
+    s.hist.push({ tally: c });
+  }
+
+  // 결산용: 질문 1건의 최다 득표자 + 전체 투표 현황
+  function accItem(players, q, tally, t) {
+    const rows = Object.entries(tally).map(([id, n]) => ({ name: U.name(players, id), n })).sort((a, b) => b.n - a.n);
+    return { q, t, top: rows.length ? rows.filter(r => r.n === rows[0].n).map(r => r.name) : [], rows };
   }
 
   return {
@@ -44,9 +56,7 @@ Games.superlative = (() => {
         cands: players.filter(p => ctx.online().includes(p.id)).map(p => ({ id: p.id, name: p.name })),
       };
       if (s.phase === 'final') {
-        v.hist = s.hist.map(h => ({ t: h.t, names: h.ids.map(id => U.name(players, id)) }));
-        v.rank = players.filter(p => !p.watch).map(p => ({ name: p.name, titles: p.titles || [] }))
-          .sort((a, b) => b.titles.length - a.titles.length);
+        v.hist = s.hist.map((h, k) => accItem(players, QS[k].q, h.tally, QS[k].t));
       }
       if (s.phase === 'reveal') {
         const c = {};
@@ -59,13 +69,8 @@ Games.superlative = (() => {
     render(el, v, ui) {
       const E = U.esc;
       if (v.phase === 'final') {
-        const most = v.rank.length ? v.rank[0].titles.length : 0;
-        U.set(el, `<h2>🏅 내 첫인상 어때 · 최종 결산</h2>
-          ${most ? `<div class="role"><div>🎖 칭호 최다 보유</div><div class="w">${v.rank.filter(r => r.titles.length === most).map(r => E(r.name)).join(' · ')}</div><div class="muted">${most}개 획득</div></div>` : ''}
-          <h3 class="mt">👤 참가자별 칭호</h3>
-          <ul class="list">${v.rank.map(r => `<li><b>${E(r.name)}</b> ${r.titles.length ? r.titles.map(t => `<span class="title-badge">${E(t)}</span>`).join('') : '<span class="muted">칭호 없음</span>'}</li>`).join('')}</ul>
-          <h3 class="mt">📜 칭호 수여 내역</h3>
-          <ul class="list">${v.hist.map(h => `<li><span class="title-badge">${E(h.t)}</span> ${h.names.length ? h.names.map(E).join(' · ') : '<span class="muted">수상자 없음</span>'}</li>`).join('')}</ul>`);
+        U.set(el, `<h2>🏅 내 첫인상 어때 · 최종 결산</h2><p class="muted">질문을 누르면 투표 현황을 볼 수 있어요</p>
+          <div class="acc-list">${v.hist.map(h => accHtml(E, h, true)).join('')}</div>`);
         return;
       }
       let body;
