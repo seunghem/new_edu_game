@@ -1,6 +1,6 @@
 // 최저 유일 숫자: 1~10 중 비밀리에 선택, 다른 사람과 겹치지 않는 숫자 중 가장 작은 수를 고른 사람이 승리.
 Games.lowunique = (() => {
-  const DUR = 15000, WIN = 100;
+  const DUR = 15000, WIN = 100, TITLE = '장동민';
 
   function reveal(s, ctx) {
     if (s.phase !== 'pick') return;
@@ -9,7 +9,7 @@ Games.lowunique = (() => {
     for (const [id, n] of Object.entries(s.picks)) (g[n] = g[n] || []).push(id);
     const uniq = Object.keys(g).map(Number).filter(n => g[n].length === 1).sort((a, b) => a - b);
     s.winner = uniq.length ? { id: g[uniq[0]][0], n: uniq[0] } : null;
-    if (s.winner) ctx.addScore(s.winner.id, WIN);
+    if (s.winner) { ctx.addScore(s.winner.id, WIN); ctx.addTitle(s.winner.id, TITLE); }
   }
 
   return {
@@ -63,7 +63,7 @@ Games.lowunique = (() => {
           <p class="muted mt">${v.my ? `내 선택: <b>${v.my}</b> (시간 안에는 바꿀 수 있어요)` : '숫자를 선택하세요'} · 제출 ${v.done} / ${v.total}명</p>
           ${ui.isHost ? '<button class="btn alt" data-a="reveal">지금 공개</button>' : ''}`;
       } else {
-        body = `<div class="role ${v.winner ? '' : 'liar'}">${v.winner ? `🏆 <b>${E(v.winner.name)}</b> 님 승리!<div class="w">${v.winner.n}</div>` : '유일한 숫자가 없어요 😢<div class="w">승자 없음</div>'}</div>
+        body = `<div class="role ${v.winner ? '' : 'liar'}">${v.winner ? `🏆 <b>${E(v.winner.name)}</b> 님 승리!<div class="w">${v.winner.n}</div><div class="title-badge big mt">${TITLE}</div><div class="muted">칭호 획득!</div>` : '유일한 숫자가 없어요 😢<div class="w">승자 없음</div>'}</div>
           <ul class="list">${v.rows.map(r => `<li><span class="tag ${r.names.length === 1 ? 'ok' : 'bad'}">${r.n}</span> ${r.names.map(E).join(', ')} ${r.names.length === 1 ? '' : '<span class="muted">(중복)</span>'}</li>`).join('')}</ul>
           ${v.notPicked.length ? `<p class="muted">미선택: ${v.notPicked.map(E).join(', ')}</p>` : ''}`;
       }
