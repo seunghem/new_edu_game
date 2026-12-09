@@ -32,11 +32,20 @@ Games.leader = (() => {
   }
 
   return {
-    id: 'leader', title: '팀장님 첫인상 어때', emoji: '🕶️', desc: '익명으로 팀장님들의 첫인상을 지목하고 웃어 봐요.', min: 2,
-    init() { return { i: 0, votes: {}, hist: [], phase: 'vote' }; },
+    id: 'leader', title: '팀장님 첫인상 어때', emoji: '🕶️', desc: '방장이 정한 팀장님들 중 첫인상을 익명으로 지목하고 웃어 봐요.', min: 2,
+    init() { return { i: 0, votes: {}, hist: [], phase: 'setup', cands: [], seq: 0 }; },
     act(s, pid, a, ctx) {
       const host = ctx.isHost(pid);
-      if (a.a === 'vote' && s.phase === 'vote' && ctx.online().includes(a.v)) {
+      if (s.phase === 'setup') {
+        if (!host) return;
+        if (a.a === 'custom') {
+          const nm = String(a.v || '').trim().slice(0, 12);
+          if (nm && s.cands.length < 30 && !s.cands.some(c => c.name === nm)) s.cands.push({ id: 'c' + (++s.seq), name: nm });
+        } else if (a.a === 'skip') s.cands = s.cands.filter(c => c.id !== a.v);
+        else if (a.a === 'start' && s.cands.length) s.phase = 'vote';
+        return;
+      }
+      if (a.a === 'vote' && s.phase === 'vote' && s.cands.some(c => c.id === a.v)) {
         s.votes[pid] = a.v;
         if (ctx.online().every(id => id in s.votes)) reveal(s);
       } else if (a.a === 'reveal' && host && s.phase === 'vote' && Object.keys(s.votes).length) reveal(s);
@@ -45,12 +54,13 @@ Games.leader = (() => {
     },
     view(s, pid, ctx) {
       const players = ctx.players();
-      const rows = c => Object.entries(c).map(([id, n]) => ({ name: U.name(players, id), n })).sort((a, b) => b.n - a.n);
+      const cname = id => (s.cands.find(c => c.id === id) || {}).name || '?';
+      const rows = c => Object.entries(c).map(([id, n]) => ({ name: cname(id), n })).sort((a, b) => b.n - a.n);
       const topOf = r => r.length ? r.filter(x => x.n === r[0].n).map(x => x.name) : [];
       const v = {
         phase: s.phase, q: QS[s.i], i: s.i + 1, n: QS.length, last: s.i === QS.length - 1, my: s.votes[pid] || null,
         done: Object.keys(s.votes).length, total: ctx.online().length,
-        cands: players.filter(p => ctx.online().includes(p.id)).map(p => ({ id: p.id, name: p.name })),
+        cands: s.cands.map(c => ({ id: c.id, name: c.name })),
       };
       if (s.phase === 'reveal') { v.result = rows(tally(s.votes)); v.top = topOf(v.result); }
       if (s.phase === 'final') {
@@ -63,6 +73,12 @@ Games.leader = (() => {
       if (v.phase === 'final') {
         U.set(el, `<h2>🕶️ 팀장님 첫인상 어때 · 최종 결산</h2><p class="muted">질문을 누르면 투표 현황을 볼 수 있어요</p>
           <div class="acc-list">${v.hist.map(h => accHtml(E, h)).join('')}</div>`);
+        return;
+      }
+      if (v.phase === 'setup') {
+        const chips = v.cands.length ? v.cands.map(p => `<span class="tag">${E(p.name)}${ui.isHost ? ` <button class="btn small alt" data-a="skip" data-v="${p.id}">✕</button>` : ''}</span>`).join(' ') : '<span class="muted">아직 추가된 사람이 없어요</span>';
+        U.set(el, `<h2>🕶️ 팀장님 첫인상 어때</h2><p class="muted">${ui.isHost ? '투표 대상(팀장님)을 이름으로 추가하세요' : '방장이 투표 대상을 정하는 중이에요…'}</p><div class="mt">${chips}</div>
+          ${ui.isHost ? `<div class="row-flex mt"><input id="ld-add" maxlength="12" data-enter="#ld-add-btn" placeholder="이름 입력"><button id="ld-add-btn" class="btn alt" data-a="custom" data-input="#ld-add">추가</button></div><button class="btn mt" data-a="start" ${v.cands.length ? '' : 'disabled'}>투표 시작 (${v.cands.length}명)</button>` : ''}`);
         return;
       }
       let body;
