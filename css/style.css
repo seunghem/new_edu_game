@@ -23,7 +23,7 @@ input:focus { outline:none; border-color:var(--pri); box-shadow:0 0 0 3px rgba(1
 .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
 .chip { background:var(--card); border:1px solid var(--line); border-radius:99px; padding:3px 12px; font-size:14px; }
 .chip.me { border-color:var(--pri); font-weight:700; } .chip.off { opacity:.4; text-decoration:line-through; }
-.layout { display:grid; grid-template-columns: 1fr 200px; gap:14px; align-items:start; }
+.layout { display:grid; grid-template-columns: 1fr 340px; gap:14px; align-items:start; }
 @media (max-width:760px) { .layout { grid-template-columns: 1fr; } }
 .stage, .board { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 8px 30px rgba(0,0,0,.45); min-height:120px; }
 .board h3 { font-size:15px; } .board .row { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed var(--line); font-size:14px; }
@@ -100,7 +100,7 @@ canvas { width:100%; aspect-ratio:3/2; background:#fff; border:2px solid var(--l
 .title-badge.big { display:block; margin:0 auto 6px; width:fit-content; font-size:20px; padding:4px 18px; }
 .board .row { flex-wrap:wrap; }
 .title-grid { flex:1 1 100%; display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:4px; }
-.title-grid .title-badge { margin:0; text-align:center; overflow:hidden; text-overflow:ellipsis; font-size:10px; padding:1px 4px; }
+.title-grid .title-badge { margin:0; text-align:center; font-size:11px; padding:2px 4px; white-space:normal; line-height:1.25; }
 .iv-box { margin:10px 0; padding:12px 14px; border-radius:12px; background:var(--alt); border:1px dashed var(--pri); }
 .iv-box div { margin-top:4px; font-size:16px; font-weight:700; }
 @keyframes titleShine { from { background-position:0% 0; } to { background-position:200% 0; } }
